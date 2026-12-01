@@ -104,6 +104,17 @@ const i18n = {
 const posts = [
   {
     type: 'blog',
+    date: '2026-12-01',
+    title: { en: 'GPU Kernels Behind SGLang: GEMM, RMSNorm, GGUF, and How a Kernel Runs',
+             zh: 'SGLang 背后的 GPU kernel：GEMM、RMSNorm、GGUF 是什么，kernel 怎么跑' },
+    desc:  { en: 'A plain-words primer on the names around inference kernels: which ones are operators, which are file or number formats, and how one RMSNorm kernel maps onto GPU threads and memory. Includes five interactive diagrams.',
+             zh: '用大白话讲清推理 kernel 周围的名词：哪些是算子，哪些是文件格式或数值格式，以及一个 RMSNorm kernel 怎样落到 GPU 的线程和内存上。含五张交互图。' },
+    url: { en: 'https://yichizhang.dev/AI-Infra-Visualized/en/lessons/kernel-basics/',
+           zh: 'https://yichizhang.dev/AI-Infra-Visualized/lessons/kernel-basics/' },
+    tags: ['SGLang', 'Kernels', 'Visualized']
+  },
+  {
+    type: 'blog',
     date: '2026-11-26',
     title: { en: 'The Evolution of the SGLang Runtime: An Overview of Its Optimizations, from RadixAttention to Agent Workloads',
              zh: 'SGLang runtime 的演进：从 RadixAttention 到 agent 负载的优化总览' },
