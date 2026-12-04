@@ -106,9 +106,9 @@ const posts = [
     type: 'blog',
     date: '2026-12-04',
     title: { en: 'MiniMax-M4: A Walkthrough of the Technical Report, from MSA2 to the Inference Stack',
-             zh: 'MiniMax-M4：technical report 导读，从 MSA2 到推理栈' },
+             zh: 'MiniMax-M4 技术报告导读：从 MSA2 到推理栈' },
     desc:  { en: 'A guided read of the MiniMax-M4 technical report: the MSA2 sparse attention, the MFlashKV cache on SSD, the inference stack, and the training and RL pipeline behind the model. Includes 14 interactive diagrams.',
-             zh: '带着读一遍 MiniMax-M4 的 technical report：MSA2 稀疏注意力、放在 SSD 上的 MFlashKV 缓存、推理栈，以及模型背后的训练和 RL 流程。含 14 张交互图。' },
+             zh: '带着读一遍 MiniMax-M4 的技术报告：MSA2 稀疏注意力、放在 SSD 上的 MFlashKV 缓存、推理栈，以及模型背后的训练和 RL 流程。含 14 张交互图。' },
     url: { en: 'https://yichizhang.dev/AI-Infra-Visualized/en/lessons/minimax-m4/',
            zh: 'https://yichizhang.dev/AI-Infra-Visualized/lessons/minimax-m4/' },
     tags: ['MiniMax-M4', 'Sparse Attention', 'Visualized']
