@@ -38,9 +38,6 @@ const i18n = {
   'blog.title':        { en: 'Blog & Videos',                    zh: '博客与视频' },
   'blog.subtitle':     { en: 'Thoughts on LLM systems, tutorials, and project updates.',
                          zh: '关于 LLM 系统的思考、教程与项目动态。' },
-  'blog.filter.all':   { en: 'All',   zh: '全部' },
-  'blog.filter.blog':  { en: 'Blog',  zh: '博客' },
-  'blog.filter.video': { en: 'Video', zh: '视频' },
   'blog.empty':        { en: 'No posts yet. Check back soon!',
                          zh: '暂无文章，敬请期待！' },
 
@@ -96,14 +93,54 @@ const i18n = {
 };
 
 /* ========================================
+   Blog / Video Folders
+   Each category is one folder on the page; order here is the order on screen
+   and gives the folder its number (01, 02, ...).
+   color tints the folder, its number, and the rule under its heading.
+   ======================================== */
+
+const categories = [
+  {
+    id: 'sgl',
+    color: '#d9963f',
+    label: { en: 'SGLang Optimizations', zh: 'SGLang 专属优化' },
+    desc:  { en: 'How SGLang gets its speed: caching, memory, CUDA Graph, speculative decoding, and the Omni pipelines.',
+             zh: 'SGLang 是怎么跑快的：缓存、显存、CUDA Graph、投机解码，以及 Omni 流水线。' }
+  },
+  {
+    id: 'arch',
+    color: '#6f8fb5',
+    label: { en: 'Model Architecture', zh: '模型架构解读' },
+    desc:  { en: 'Guided reads of new model architectures, and what they ask of the inference stack.',
+             zh: '带着读新模型的架构，以及它们对推理栈提出的要求。' }
+  },
+  {
+    id: 'notes',
+    color: '#7fa07a',
+    label: { en: 'Study Notes', zh: '通用学习笔记' },
+    desc:  { en: 'Plain-words primers on the fundamentals: batching, GPU kernels, storage hardware.',
+             zh: '用大白话讲基础：batching、GPU kernel、存储硬件。' }
+  },
+  {
+    id: 'video',
+    color: '#c97b6b',
+    label: { en: 'Videos', zh: '视频合集' },
+    desc:  { en: 'Tutorial videos recorded for the SGLang community.',
+             zh: '为 SGLang 社区录制的教程视频。' }
+  },
+];
+
+/* ========================================
    Blog / Video Post Data
    Add new posts here — they render automatically.
+   cat is one of the category ids above: 'sgl' | 'arch' | 'notes' | 'video'.
+   Keep posts newest first; each group lists them in this order.
    url is a string, or { en, zh } when the target page has per-language versions.
    ======================================== */
 
 const posts = [
   {
-    type: 'blog',
+    cat: 'arch',
     date: '2026-12-04',
     title: { en: 'MiniMax-M4: A Walkthrough of the Technical Report, from MSA2 to the Inference Stack',
              zh: 'MiniMax-M4 技术报告导读：从 MSA2 到推理栈' },
@@ -114,7 +151,7 @@ const posts = [
     tags: ['MiniMax-M4', 'Sparse Attention', 'Visualized']
   },
   {
-    type: 'blog',
+    cat: 'notes',
     date: '2026-12-01',
     title: { en: 'GPU Kernels Behind SGLang: GEMM, RMSNorm, GGUF, and How a Kernel Actually Runs',
              zh: 'SGLang 背后的 GPU kernel：大白话讲透 GEMM、RMSNorm、GGUF 和它的运行原理' },
@@ -125,7 +162,7 @@ const posts = [
     tags: ['SGLang', 'Kernels', 'Visualized']
   },
   {
-    type: 'blog',
+    cat: 'sgl',
     date: '2026-11-26',
     title: { en: 'The Evolution of the SGLang Runtime: An Overview of Its Optimizations, from RadixAttention to Agent Workloads',
              zh: 'SGLang runtime 的演进：从 RadixAttention 到 agent 负载的优化总览' },
@@ -136,7 +173,7 @@ const posts = [
     tags: ['SGLang', 'Runtime', 'Visualized']
   },
   {
-    type: 'blog',
+    cat: 'sgl',
     date: '2026-11-24',
     title: { en: 'HiSparse in SGLang: Up to 5× Throughput for Sparse Attention on Long Contexts',
              zh: 'SGLang HiSparse：稀疏注意力在长上下文下吞吐最高 5 倍' },
@@ -147,7 +184,7 @@ const posts = [
     tags: ['SGLang', 'Sparse Attention', 'Visualized']
   },
   {
-    type: 'blog',
+    cat: 'notes',
     date: '2026-10-26',
     title: { en: 'Storage Hardware Behind SGLang HiCache: HBM, DRAM, and SSDs',
              zh: 'SGLang HiCache 的存储硬件：HBM、DRAM 与 SSD 如何分工' },
@@ -158,7 +195,7 @@ const posts = [
     tags: ['SGLang', 'Memory', 'Visualized']
   },
   {
-    type: 'blog',
+    cat: 'sgl',
     date: '2026-09-11',
     title: { en: 'HiCache in SGLang: Hybrid-Model Caching with up to 15.5× Input Throughput',
              zh: 'SGLang HiCache：支持混合模型，输入吞吐最高达 15.5 倍' },
@@ -169,7 +206,7 @@ const posts = [
     tags: ['SGLang', 'KV Cache', 'Visualized']
   },
   {
-    type: 'blog',
+    cat: 'sgl',
     date: '2026-09-09',
     title: { en: 'Unified Memory in SGLang: 1.9× as many prefixes retained, 37.9% less time for returning requests',
              zh: 'SGLang Unified Memory：前缀保留量 1.9 倍，重复请求耗时降低 37.9%' },
@@ -180,7 +217,7 @@ const posts = [
     tags: ['SGLang', 'Memory Management', 'Visualized']
   },
   {
-    type: 'blog',
+    cat: 'sgl',
     date: '2026-08-26',
     title: { en: 'DFlash to DSpark: Speculative Decoding in SGLang',
              zh: 'DFlash 到 DSpark：SGLang 的投机解码两代演进' },
@@ -191,7 +228,7 @@ const posts = [
     tags: ['SGLang', 'Speculative Decoding', 'Visualized']
   },
   {
-    type: 'blog',
+    cat: 'sgl',
     date: '2026-08-22',
     title: { en: 'Unified Radix Cache: One Tree for Hybrid Model Prefix Caching',
              zh: 'Unified Radix Cache：一棵树覆盖混合模型前缀缓存' },
@@ -202,7 +239,7 @@ const posts = [
     tags: ['SGLang', 'Radix Cache', 'Visualized']
   },
   {
-    type: 'blog',
+    cat: 'sgl',
     date: '2026-08-18',
     title: { en: 'Advanced CUDA Graph Techniques in SGLang',
              zh: 'SGLang 的 CUDA Graph 进阶' },
@@ -213,7 +250,7 @@ const posts = [
     tags: ['SGLang', 'CUDA Graph', 'Visualized']
   },
   {
-    type: 'blog',
+    cat: 'arch',
     date: '2026-07-28',
     title: { en: 'Kimi K3: Architecture and SGLang Day-0 Support',
              zh: 'Kimi K3：架构与 SGLang Day-0 Support' },
@@ -224,7 +261,7 @@ const posts = [
     tags: ['SGLang', 'Kimi K3', 'Visualized']
   },
   {
-    type: 'blog',
+    cat: 'notes',
     date: '2026-07-28',
     title: { en: 'Continuous Batching: From Static to Iteration-Level Scheduling',
              zh: 'Continuous Batching：从 static 到 iteration-level scheduling' },
@@ -235,7 +272,7 @@ const posts = [
     tags: ['SGLang', 'Batching', 'Visualized']
   },
   {
-    type: 'blog',
+    cat: 'sgl',
     date: '2026-07-19',
     title: { en: 'Optimizing ASR Models to Transcribe 90-Minute Multi-Speaker Audio',
              zh: '优化 ASR 模型：转写 90 分钟多说话人音频' },
@@ -245,7 +282,7 @@ const posts = [
     tags: ['SGLang', 'ASR', 'Optimization']
   },
   {
-    type: 'blog',
+    cat: 'sgl',
     date: '2026-06-05',
     title: { en: 'Optimizing TTS Inference: Engineering Lessons from Profiling to Streaming in SGLang Omni',
              zh: '优化 TTS 推理：SGLang Omni 中从性能分析到流式传输的工程实践' },
@@ -255,7 +292,7 @@ const posts = [
     tags: ['SGLang', 'TTS', 'Optimization']
   },
   {
-    type: 'video',
+    cat: 'video',
     date: '2026-02-18',
     title: { en: 'SGLang Cookbook Full Tutorial: Your One-Click Model Deployment Guide',
              zh: 'SGLang Cookbook 完整教程：一键模型部署指南' },
@@ -265,7 +302,7 @@ const posts = [
     tags: ['SGLang', 'Tutorial', 'Deployment']
   },
   {
-    type: 'video',
+    cat: 'video',
     date: '2025-12-11',
     title: { en: 'SGLang Diffusion: Open-Source High-Performance Inference for Image & Video Generation',
              zh: 'SGLang Diffusion：开源高性能图像与视频生成推理' },
@@ -282,7 +319,7 @@ const posts = [
 
 let currentLang = localStorage.getItem('lang') || 'en';
 let currentTheme = localStorage.getItem('theme') || 'light';
-let currentFilter = 'all';
+let blogView = null;   // null: every folder closed · 'all' · or one category id
 
 /* ========================================
    Theme Toggle
@@ -326,62 +363,280 @@ document.getElementById('lang-toggle').addEventListener('click', function () {
 });
 
 /* ========================================
-   Blog Rendering
+   Blog Folders
+   The section shows one folder per category. Opening a folder lays its posts
+   out in a tray below; "All" opens every folder at once.
    ======================================== */
 
-function renderBlog() {
-  var grid = document.getElementById('blog-grid');
-  var empty = document.getElementById('blog-empty');
-  var filtered = posts.filter(function (p) {
-    return currentFilter === 'all' || p.type === currentFilter;
-  });
+var FLY_BACK_MS = 230;
+var viewToken = 0;
+var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  if (filtered.length === 0) {
-    grid.innerHTML = '';
-    empty.style.display = 'block';
-    return;
-  }
-
-  empty.style.display = 'none';
-  grid.innerHTML = filtered.map(function (p) {
-    var typeClass = p.type === 'video' ? ' bc-type--video' : '';
-    var typeLabel = p.type === 'video'
-      ? (currentLang === 'zh' ? '视频' : 'Video')
-      : (currentLang === 'zh' ? '博客' : 'Blog');
-    var title = p.title[currentLang] || p.title.en;
-    var desc = p.desc[currentLang] || p.desc.en;
-    var tags = p.tags.map(function (t) {
-      return '<span class="bc-tag">' + t + '</span>';
-    }).join('');
-
-    var url = typeof p.url === 'string' ? p.url : (p.url[currentLang] || p.url.en);
-    var isExternal = url.startsWith('http');
-    var linkAttrs = isExternal ? ' target="_blank" rel="noopener"' : '';
-    return '<a href="' + url + '" class="blog-card anim-item visible"' + linkAttrs + '>'
-      + '<div class="bc-top">'
-      + '<span class="bc-type' + typeClass + '">' + typeLabel + '</span>'
-      + '<span class="bc-date">' + p.date + '</span>'
-      + '</div>'
-      + '<h3 class="bc-title">' + title + '</h3>'
-      + '<p class="bc-desc">' + desc + '</p>'
-      + '<div class="bc-tags">' + tags + '</div>'
-      + '</a>';
-  }).join('');
+function t(entry) {
+  return entry[currentLang] || entry.en;
 }
 
-/* ========================================
-   Blog Filters
-   ======================================== */
+function postsIn(catId) {
+  return posts.filter(function (p) { return p.cat === catId; });
+}
 
-document.querySelectorAll('.filter-btn').forEach(function (btn) {
-  btn.addEventListener('click', function () {
-    document.querySelectorAll('.filter-btn').forEach(function (b) {
-      b.classList.remove('active');
-    });
-    btn.classList.add('active');
-    currentFilter = btn.getAttribute('data-filter');
-    renderBlog();
+function countLabel(cat, n) {
+  if (currentLang === 'zh') return n + (cat.id === 'video' ? ' 个视频' : ' 篇文章');
+  return n + (cat.id === 'video' ? ' video' : ' post') + (n === 1 ? '' : 's');
+}
+
+// Categories that have posts, in page order; a folder's number is its place here.
+function shelf() {
+  return categories.filter(function (c) { return postsIn(c.id).length > 0; });
+}
+
+function folderNo(cat) {
+  var n = shelf().indexOf(cat) + 1;
+  return (n < 10 ? '0' : '') + n;
+}
+
+function folderHtml(cat) {
+  return '<button class="folder folder--' + cat.id + '" data-folder="' + cat.id + '" style="--fc:' + cat.color + '"'
+    + ' aria-expanded="false" aria-controls="blog-panel">'
+    + '<span class="folder-art">'
+    + '<span class="f-back"><span class="f-no" aria-hidden="true">' + folderNo(cat) + '</span></span>'
+    + '<span class="f-sheet f-sheet--1"></span>'
+    + '<span class="f-sheet f-sheet--2"></span>'
+    + '<span class="f-sheet f-sheet--3"></span>'
+    + '<span class="f-front"><span class="f-label">' + t(cat.label) + '</span></span>'
+    + '</span>'
+    + '<span class="folder-meta">' + countLabel(cat, postsIn(cat.id).length) + '</span>'
+    + '</button>';
+}
+
+function cardHtml(p) {
+  var tags = p.tags.map(function (tag) {
+    return '<span class="bc-tag">' + tag + '</span>';
+  }).join('');
+  var badge = p.cat === 'video'
+    ? '<span class="bc-type bc-type--video">' + (currentLang === 'zh' ? '视频' : 'Video') + '</span>'
+    : '';
+
+  var url = typeof p.url === 'string' ? p.url : (p.url[currentLang] || p.url.en);
+  var isExternal = url.startsWith('http');
+  var linkAttrs = isExternal ? ' target="_blank" rel="noopener"' : '';
+  return '<a href="' + url + '" class="blog-card" data-cat="' + p.cat + '"' + linkAttrs + '>'
+    + '<div class="bc-top">'
+    + badge
+    + '<span class="bc-date">' + p.date + '</span>'
+    + '</div>'
+    + '<h3 class="bc-title">' + t(p.title) + '</h3>'
+    + '<p class="bc-desc">' + t(p.desc) + '</p>'
+    + '<div class="bc-tags">' + tags + '</div>'
+    + '</a>';
+}
+
+function groupHtml(cat) {
+  var items = postsIn(cat.id);
+  return '<div class="blog-group" style="--fc:' + cat.color + '">'
+    + '<div class="bg-head">'
+    + '<span class="bg-index" aria-hidden="true">' + folderNo(cat) + '</span>'
+    + '<div class="bg-heading">'
+    + '<h3 class="bg-title">' + t(cat.label) + '</h3>'
+    + '<p class="bg-desc">' + t(cat.desc) + '</p>'
+    + '</div>'
+    + '<span class="bg-count">' + countLabel(cat, items.length) + '</span>'
+    + '</div>'
+    + '<div class="blog-grid">' + items.map(cardHtml).join('') + '</div>'
+    + '</div>';
+}
+
+function panelHtml() {
+  if (posts.length === 0) return '';
+  if (!blogView) {
+    return '<p class="blog-hint">'
+      + (currentLang === 'zh' ? '点开一个收纳夹，看看里面的文章。' : 'Open a folder to see what’s inside.')
+      + '</p>';
+  }
+  var groups = shelf()
+    .filter(function (c) { return blogView === 'all' || c.id === blogView; })
+    .map(groupHtml)
+    .join('');
+  return groups
+    + '<button class="blog-collapse" data-view="folders">'
+    + (currentLang === 'zh' ? '收起' : 'Collapse') + '<span aria-hidden="true"> ↑</span></button>';
+}
+
+function viewToggleHtml() {
+  var zh = currentLang === 'zh';
+  return '<button class="filter-btn" data-view="folders">' + (zh ? '收纳夹' : 'Folders') + '</button>'
+    + '<button class="filter-btn" data-view="all">' + (zh ? '全部' : 'All')
+    + '<span class="filter-count">' + posts.length + '</span></button>';
+}
+
+// Reflect blogView on the folders and the view pills without rebuilding
+// them, so their CSS transitions run.
+function syncControls() {
+  var single = blogView && blogView !== 'all';
+  document.getElementById('blog-folders').classList.toggle('has-open', !!single);
+  document.querySelectorAll('#blog-folders .folder').forEach(function (f) {
+    var open = blogView === 'all' || blogView === f.getAttribute('data-folder');
+    f.classList.toggle('is-open', open);
+    f.setAttribute('aria-expanded', open);
   });
+  document.querySelectorAll('#blog-filters .filter-btn').forEach(function (b) {
+    var active = (b.getAttribute('data-view') === 'all') === (blogView === 'all');
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-pressed', active);
+  });
+}
+
+// Full rebuild, no motion: first paint and language switches.
+function renderBlog() {
+  viewToken++;
+  document.getElementById('blog-filters').innerHTML = viewToggleHtml();
+  document.getElementById('blog-folders').innerHTML = shelf().map(folderHtml).join('');
+  document.getElementById('blog-panel').innerHTML = panelHtml();
+  document.getElementById('blog-empty').style.display = posts.length ? 'none' : 'block';
+  syncControls();
+}
+
+function folderMouth(catId) {
+  var art = document.querySelector('#blog-folders .folder[data-folder="' + catId + '"] .folder-art');
+  if (!art) return null;
+  var r = art.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height * 0.3 };
+}
+
+// Offset that puts a card's centre on the mouth of its folder.
+function tuckedTransform(card, i) {
+  var mouth = folderMouth(card.getAttribute('data-cat'));
+  if (!mouth) return 'scale(0.9)';
+  var r = card.getBoundingClientRect();
+  var dx = mouth.x - (r.left + r.width / 2);
+  var dy = mouth.y - (r.top + r.height / 2);
+  var tilt = (i % 2 ? 1 : -1) * (6 + (i % 3) * 4);
+  return 'translate(' + dx + 'px,' + dy + 'px) scale(0.12) rotate(' + tilt + 'deg)';
+}
+
+function flyOut(cards) {
+  var step = cards.length > 8 ? 32 : 60;
+  cards.forEach(function (card, i) {
+    var opts = { delay: i * step, fill: 'backwards' };
+    card.animate(
+      [{ transform: tuckedTransform(card, i) }, { transform: 'translate(0,0) scale(1) rotate(0deg)' }],
+      Object.assign({ duration: 640, easing: 'cubic-bezier(0.2, 1.12, 0.32, 1)' }, opts)
+    );
+    card.animate([{ opacity: 0 }, { opacity: 1 }], Object.assign({ duration: 220, easing: 'ease-out' }, opts));
+  });
+}
+
+// Particles (js/particles.js): a puff from each folder that is emptying out
+// onto the page, and dust pulled back in from the cards being put away.
+function catColor(catId) {
+  for (var i = 0; i < categories.length; i++) {
+    if (categories[i].id === catId) return categories[i].color;
+  }
+  return '#888888';
+}
+
+function catsOf(cards) {
+  var ids = [];
+  cards.forEach(function (card) {
+    var id = card.getAttribute('data-cat');
+    if (ids.indexOf(id) === -1) ids.push(id);
+  });
+  return ids;
+}
+
+function sparkOut(cards) {
+  if (!window.Sparks) return;
+  var ids = catsOf(cards);
+  ids.forEach(function (id) {
+    var mouth = folderMouth(id);
+    if (mouth) window.Sparks.burst(mouth.x, mouth.y, catColor(id), ids.length > 1 ? 30 : 64);
+  });
+}
+
+function sparkIn(cards) {
+  if (!window.Sparks) return;
+  var perCard = cards.length > 8 ? 4 : 8;
+  catsOf(cards).forEach(function (id) {
+    var mouth = folderMouth(id);
+    if (!mouth) return;
+    var rects = cards
+      .filter(function (card) { return card.getAttribute('data-cat') === id; })
+      .map(function (card) { return card.getBoundingClientRect(); })
+      .filter(function (r) { return r.bottom > 0 && r.top < window.innerHeight; });
+    window.Sparks.gather(rects, mouth.x, mouth.y, catColor(id), perCard);
+  });
+}
+
+function flyBack(panel, cards) {
+  sparkIn(cards);
+  cards.forEach(function (card, i) {
+    card.animate(
+      [{ transform: 'translate(0,0) scale(1) rotate(0deg)', opacity: 1 }, { transform: tuckedTransform(card, i), opacity: 0 }],
+      { duration: FLY_BACK_MS, easing: 'cubic-bezier(0.5, 0, 0.85, 0.4)', fill: 'forwards' }
+    );
+  });
+  panel.querySelectorAll('.bg-head, .blog-collapse').forEach(function (el) {
+    el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FLY_BACK_MS, fill: 'forwards' });
+  });
+}
+
+// Keep the folders on screen: after opening when the tray would land below
+// the fold, and after closing when the reader was deep in a long tray.
+function keepFoldersInView() {
+  var r = document.getElementById('blog-folders').getBoundingClientRect();
+  var navH = nav.offsetHeight;
+  var trayBelowFold = blogView && r.bottom > window.innerHeight * 0.7;
+  if (trayBelowFold || r.top < navH) {
+    document.getElementById('blog-filters').scrollIntoView({ block: 'start' });
+  }
+}
+
+function setView(next) {
+  if (next === blogView) return;
+  var token = ++viewToken;
+  var panel = document.getElementById('blog-panel');
+  var animate = !reduceMotion.matches && typeof panel.animate === 'function';
+  var oldCards = Array.prototype.slice.call(panel.querySelectorAll('.blog-card'));
+  var startH = panel.getBoundingClientRect().height;
+
+  blogView = next;
+  syncControls();
+
+  function swap() {
+    if (token !== viewToken) return;
+    panel.classList.toggle('is-entering', animate);
+    panel.innerHTML = panelHtml();
+    if (animate) {
+      var endH = panel.getBoundingClientRect().height;
+      panel.animate(
+        [{ height: startH + 'px' }, { height: endH + 'px' }],
+        { duration: 460, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+      );
+      var newCards = Array.prototype.slice.call(panel.querySelectorAll('.blog-card'));
+      flyOut(newCards);
+      sparkOut(newCards);
+    }
+    keepFoldersInView();
+  }
+
+  // Put the open tray's cards back in their folders before swapping.
+  if (animate && oldCards.length) {
+    flyBack(panel, oldCards);
+    setTimeout(swap, FLY_BACK_MS);
+  } else {
+    swap();
+  }
+}
+
+document.getElementById('blog').addEventListener('click', function (e) {
+  var folder = e.target.closest('[data-folder]');
+  if (folder) {
+    var id = folder.getAttribute('data-folder');
+    setView(blogView === id ? null : id);
+    return;
+  }
+  var view = e.target.closest('[data-view]');
+  if (view) setView(view.getAttribute('data-view') === 'all' ? 'all' : null);
 });
 
 /* ========================================

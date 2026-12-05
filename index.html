@@ -49,6 +49,7 @@
 
   <!-- Hero -->
   <section class="hero" id="hero">
+    <canvas class="hero-particles" id="hero-particles" aria-hidden="true"></canvas>
     <div class="hero-inner">
       <div class="hero-text">
         <p class="hero-greeting anim-item" data-i18n="hero.greeting">Hello, I'm</p>
@@ -75,12 +76,9 @@
     <div class="section-inner">
       <h2 class="section-title anim-item" data-i18n="blog.title">Blog & Videos</h2>
       <p class="section-subtitle anim-item" data-i18n="blog.subtitle">Thoughts on LLM systems, tutorials, and project updates.</p>
-      <div class="blog-filters anim-item">
-        <button class="filter-btn active" data-filter="all" data-i18n="blog.filter.all">All</button>
-        <button class="filter-btn" data-filter="blog" data-i18n="blog.filter.blog">Blog</button>
-        <button class="filter-btn" data-filter="video" data-i18n="blog.filter.video">Video</button>
-      </div>
-      <div class="blog-grid" id="blog-grid"></div>
+      <div class="blog-filters anim-item" id="blog-filters"></div>
+      <div class="blog-folders anim-item" id="blog-folders"></div>
+      <div class="blog-panel" id="blog-panel" aria-live="polite"></div>
       <p class="blog-empty anim-item" id="blog-empty" data-i18n="blog.empty" style="display:none;">No posts yet. Check back soon!</p>
     </div>
   </section>
@@ -92,15 +90,15 @@
       <p class="section-subtitle anim-item" data-i18n="research.subtitle">Focused on making large language models faster, cheaper, and more accessible.</p>
 
       <div class="research-grid research-grid--two">
-        <!-- Card 1: LLM Infrastructure -->
-        <div class="research-card anim-item">
-          <div class="rc-icon">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><circle cx="6" cy="6" r="1" fill="currentColor"/><circle cx="6" cy="18" r="1" fill="currentColor"/>
-            </svg>
-          </div>
-          <h3 class="rc-title" data-i18n="research.infra.title">LLM Infrastructure</h3>
-          <p class="rc-subtitle" data-i18n="research.infra.subtitle">Building serving frameworks for TTS / Omni model architectures</p>
+        <!-- 01: LLM Infrastructure -->
+        <article class="research-card anim-item">
+          <header class="rc-head">
+            <span class="rc-index" aria-hidden="true">01</span>
+            <div>
+              <h3 class="rc-title" data-i18n="research.infra.title">LLM Infrastructure</h3>
+              <p class="rc-subtitle" data-i18n="research.infra.subtitle">Building serving frameworks for TTS / Omni model architectures</p>
+            </div>
+          </header>
           <ul class="rc-list">
             <li data-i18n="research.infra.item1">Request scheduling & batching</li>
             <li data-i18n="research.infra.item2">Prefix caching strategies</li>
@@ -109,34 +107,36 @@
             <li data-i18n="research.infra.item5">GPU cluster orchestration</li>
             <li data-i18n="research.infra.item6">Model deployment & system reliability</li>
           </ul>
-        </div>
+        </article>
 
-        <!-- Card 2: Optimization & Benchmarking -->
-        <div class="research-card anim-item">
-          <div class="rc-icon">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
-            </svg>
-          </div>
-          <h3 class="rc-title" data-i18n="research.opt.title">Optimization & Benchmarking</h3>
-          <p class="rc-subtitle" data-i18n="research.opt.subtitle">Runtime optimization and GPU performance profiling</p>
+        <!-- 02: Optimization & Benchmarking -->
+        <article class="research-card anim-item">
+          <header class="rc-head">
+            <span class="rc-index" aria-hidden="true">02</span>
+            <div>
+              <h3 class="rc-title" data-i18n="research.opt.title">Optimization & Benchmarking</h3>
+              <p class="rc-subtitle" data-i18n="research.opt.subtitle">Runtime optimization and GPU performance profiling</p>
+            </div>
+          </header>
           <ul class="rc-list">
             <li data-i18n="research.opt.item1">CUDA Graph capture & optimization</li>
             <li data-i18n="research.opt.item2">Sampler vectorization & tensorization</li>
             <li data-i18n="research.opt.item3">Encoder-stage optimization (LRU caching, batched encoding)</li>
             <li data-i18n="research.opt.item4">GPU profiling & benchmarking (H100 / H200 / H20)</li>
           </ul>
-        </div>
+        </article>
       </div>
 
       <!-- Research Diagram -->
       <div class="research-diagram anim-item">
         <svg class="diagram-svg" viewBox="0 0 400 160" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <line x1="120" y1="80" x2="280" y2="80" class="diagram-line"/>
-          <circle cx="120" cy="80" r="8" class="diagram-dot"/>
-          <circle cx="280" cy="80" r="8" class="diagram-dot"/>
-          <text x="120" y="120" class="diagram-label" text-anchor="middle" data-i18n="research.infra.short">Infrastructure</text>
-          <text x="280" y="120" class="diagram-label" text-anchor="middle" data-i18n="research.opt.short">Optimization</text>
+          <line x1="70" y1="80" x2="330" y2="80" class="diagram-line"/>
+          <!-- Dots streaming between the two nodes; filled in by js/particles.js -->
+          <g id="diagram-flow"></g>
+          <circle cx="70" cy="80" r="7" class="diagram-dot"/>
+          <circle cx="330" cy="80" r="7" class="diagram-dot"/>
+          <text x="70" y="120" class="diagram-label" text-anchor="middle" data-i18n="research.infra.short">Infrastructure</text>
+          <text x="330" y="120" class="diagram-label" text-anchor="middle" data-i18n="research.opt.short">Optimization</text>
         </svg>
       </div>
     </div>
@@ -300,5 +300,6 @@
   </footer>
 
   <script src="js/main.js"></script>
+  <script src="js/particles.js"></script>
 </body>
 </html>
