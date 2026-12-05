@@ -526,49 +526,7 @@ function flyOut(cards) {
   });
 }
 
-// Particles (js/particles.js): a puff from each folder that is emptying out
-// onto the page, and dust pulled back in from the cards being put away.
-function catColor(catId) {
-  for (var i = 0; i < categories.length; i++) {
-    if (categories[i].id === catId) return categories[i].color;
-  }
-  return '#888888';
-}
-
-function catsOf(cards) {
-  var ids = [];
-  cards.forEach(function (card) {
-    var id = card.getAttribute('data-cat');
-    if (ids.indexOf(id) === -1) ids.push(id);
-  });
-  return ids;
-}
-
-function sparkOut(cards) {
-  if (!window.Sparks) return;
-  var ids = catsOf(cards);
-  ids.forEach(function (id) {
-    var mouth = folderMouth(id);
-    if (mouth) window.Sparks.burst(mouth.x, mouth.y, catColor(id), ids.length > 1 ? 30 : 64);
-  });
-}
-
-function sparkIn(cards) {
-  if (!window.Sparks) return;
-  var perCard = cards.length > 8 ? 4 : 8;
-  catsOf(cards).forEach(function (id) {
-    var mouth = folderMouth(id);
-    if (!mouth) return;
-    var rects = cards
-      .filter(function (card) { return card.getAttribute('data-cat') === id; })
-      .map(function (card) { return card.getBoundingClientRect(); })
-      .filter(function (r) { return r.bottom > 0 && r.top < window.innerHeight; });
-    window.Sparks.gather(rects, mouth.x, mouth.y, catColor(id), perCard);
-  });
-}
-
 function flyBack(panel, cards) {
-  sparkIn(cards);
   cards.forEach(function (card, i) {
     card.animate(
       [{ transform: 'translate(0,0) scale(1) rotate(0deg)', opacity: 1 }, { transform: tuckedTransform(card, i), opacity: 0 }],
@@ -612,9 +570,7 @@ function setView(next) {
         [{ height: startH + 'px' }, { height: endH + 'px' }],
         { duration: 460, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
       );
-      var newCards = Array.prototype.slice.call(panel.querySelectorAll('.blog-card'));
-      flyOut(newCards);
-      sparkOut(newCards);
+      flyOut(Array.prototype.slice.call(panel.querySelectorAll('.blog-card')));
     }
     keepFoldersInView();
   }

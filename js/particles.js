@@ -1,9 +1,10 @@
 /* ========================================
    Hero particles
-   A field of small particles drifting along a slow flow field behind the
+   A field of small round dots drifting along a slow flow field behind the
    hero. On load they first gather into the name, hold while the real heading
-   fades in over them, then let go into the flow. Purely ambient: they do
-   not react to the mouse.
+   fades in over them, then let go into the flow. The cursor pushes them
+   aside; a press sends out a ripple. Dots passing behind the hero text are
+   drawn much fainter so they never compete with the words.
    ======================================== */
 
 (function () {
@@ -14,23 +15,34 @@
 
   var hero = canvas.parentElement;
   var title = hero.querySelector('.hero-name');
+  var textBlock = hero.querySelector('.hero-text');
   var ctx = canvas.getContext('2d');
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   // Three depth layers: far ones are smaller, fainter and slower.
+  // `size` is the dot's diameter in px.
   var LAYERS = [
-    { size: 1.1, speed: 0.4, tail: 3 },
-    { size: 1.7, speed: 0.62, tail: 4 },
-    { size: 2.4, speed: 0.9, tail: 5 },
+    { size: 1.8, speed: 0.4 },
+    { size: 2.8, speed: 0.62 },
+    { size: 4, speed: 0.9 },
   ];
   var ALPHA = { light: [0.2, 0.34, 0.5], dark: [0.3, 0.5, 0.75] };
-  var MAX_TAIL = 16;            // px; keeps fast particles as short comets, not long lines
   var ACCENT_SHARE = 0.22;      // fraction of particles drawn in the accent colour
+  // Dots are faded by where they are relative to the hero text: behind it,
+  // in a feathered band around it, or out in the open.
+  var ZONE_ALPHA = [0.14, 0.5, 1];
+  var CLEAR_PAD = 14;           // px the faint zone extends past the text
+  var CLEAR_FEATHER = 44;       // px width of the half-faded band around it
+  var POINTER_RADIUS = 150;
+  var RIPPLE_RADIUS = 260;
   var GATHER_MS = 1100;         // flying in to form the name
   var HOLD_MS = 800;            // sitting under the heading while it fades in
 
   var W = 0, H = 0;
   var particles = [];
+  var pointer = { x: 0, y: 0, on: false };
+  var clear = null;             // the text's box in canvas coordinates
+  var clearAge = 0;
   var palette = { ink: '29,29,31', accent: '0,113,227', alpha: ALPHA.light };
   var phase = 'flow';           // 'gather' -> 'hold' -> 'flow'
   var phaseStart = 0;
@@ -81,7 +93,31 @@
     var want = Math.max(320, Math.min(2400, Math.round((W * H) / 560)));
     while (particles.length < want) particles.push(makeParticle());
     particles.length = want;
+    measureClear();
     if (reduceMotion.matches) draw();
+  }
+
+  // Where the hero text sits. Re-measured now and then, since a language
+  // switch or a late font changes its size without resizing the hero.
+  function measureClear() {
+    clearAge = 0;
+    if (!textBlock) { clear = null; return; }
+    var c = canvas.getBoundingClientRect();
+    var r = textBlock.getBoundingClientRect();
+    clear = {
+      left: r.left - c.left - CLEAR_PAD,
+      right: r.right - c.left + CLEAR_PAD,
+      top: r.top - c.top - CLEAR_PAD,
+      bottom: r.bottom - c.top + CLEAR_PAD,
+    };
+  }
+
+  function zoneOf(p) {
+    if (p.held || !clear) return 2;
+    var dx = Math.max(clear.left - p.x, 0, p.x - clear.right);
+    var dy = Math.max(clear.top - p.y, 0, p.y - clear.bottom);
+    if (dx === 0 && dy === 0) return 0;
+    return dx * dx + dy * dy < CLEAR_FEATHER * CLEAR_FEATHER ? 1 : 2;
   }
 
   /* ---------- the name, as points ---------- */
@@ -168,13 +204,30 @@
 
   /* ---------- motion ---------- */
 
-  // Direction of the flow at a point; three slow waves summed.
-  function flowAngle(x, y, t) {
-    return (
-      Math.sin(x * 0.0019 + t * 0.00012) +
-      Math.cos(y * 0.0024 - t * 0.00015) +
-      Math.sin((x + y) * 0.0011 + t * 0.00008)
-    ) * 1.25;
+  // Flow velocity at a point: three slowly moving waves, each pushing along
+  // its own crests. A field built this way has no sinks, so the dots stay
+  // evenly spread instead of bunching into streams.
+  var WAVES = [
+    { kx: 0.0034, ky: 0.0012, w: 0.00012 },
+    { kx: -0.0011, ky: 0.0036, w: -0.00015 },
+    { kx: 0.0023, ky: -0.0027, w: 0.00008 },
+  ];
+  WAVES.forEach(function (wave) {
+    var n = Math.sqrt(wave.kx * wave.kx + wave.ky * wave.ky);
+    wave.dx = wave.ky / n;
+    wave.dy = -wave.kx / n;
+  });
+  var flowX = 0, flowY = 0;
+
+  function flow(x, y, t) {
+    flowX = 0;
+    flowY = 0;
+    for (var i = 0; i < WAVES.length; i++) {
+      var wave = WAVES[i];
+      var c = Math.cos(wave.kx * x + wave.ky * y + wave.w * t);
+      flowX += wave.dx * c;
+      flowY += wave.dy * c;
+    }
   }
 
   function step(now, k) {
@@ -185,6 +238,7 @@
       release();
     }
     var pull = phase === 'hold' ? 0.2 : 0.075;
+    var r2 = POINTER_RADIUS * POINTER_RADIUS;
 
     for (var i = 0; i < particles.length; i++) {
       var p = particles[i];
@@ -198,10 +252,24 @@
       }
 
       var layer = LAYERS[p.layer];
-      var a = flowAngle(p.x, p.y, now);
+      flow(p.x, p.y, now);
       var ease = 0.05 * k;
-      p.vx += (Math.cos(a) * layer.speed + 0.1 - p.vx) * ease;
-      p.vy += (Math.sin(a) * layer.speed - p.vy) * ease;
+      p.vx += (flowX * 0.7 * layer.speed + 0.1 - p.vx) * ease;
+      p.vy += (flowY * 0.7 * layer.speed - p.vy) * ease;
+
+      if (pointer.on) {
+        var dx = p.x - pointer.x;
+        var dy = p.y - pointer.y;
+        var d2 = dx * dx + dy * dy;
+        if (d2 < r2 && d2 > 0.01) {
+          var d = Math.sqrt(d2);
+          var f = 1 - d / POINTER_RADIUS;
+          f = f * f * k;
+          // Mostly pushed outward, with some swirl around the cursor.
+          p.vx += (dx / d) * f * 1.5 - (dy / d) * f * 0.9;
+          p.vy += (dy / d) * f * 1.5 + (dx / d) * f * 0.9;
+        }
+      }
 
       p.x += p.vx * k;
       p.y += p.vy * k;
@@ -211,29 +279,49 @@
     }
   }
 
+  function ripple(x, y) {
+    particles.forEach(function (p) {
+      if (p.held) return;
+      var dx = p.x - x;
+      var dy = p.y - y;
+      var d = Math.sqrt(dx * dx + dy * dy);
+      if (d > RIPPLE_RADIUS || d < 0.01) return;
+      var f = (1 - d / RIPPLE_RADIUS) * 7;
+      p.vx += (dx / d) * f;
+      p.vy += (dy / d) * f;
+    });
+  }
+
   /* ---------- drawing ---------- */
 
-  // One path per (layer, colour) so the whole field is six strokes.
+  // One path per (zone, layer, colour), so the whole field is a fixed
+  // handful of strokes. Each particle is a zero-length stroke with round
+  // caps, which draws a dot.
   function draw() {
+    if (++clearAge > 45) measureClear();
     ctx.clearRect(0, 0, W, H);
-    for (var l = 0; l < LAYERS.length; l++) {
-      var layer = LAYERS[l];
-      for (var c = 0; c < 2; c++) {
-        var accent = c === 1;
-        ctx.beginPath();
-        for (var i = 0; i < particles.length; i++) {
-          var p = particles[i];
-          if (p.layer !== l || p.accent !== accent) continue;
-          // A short tail along its velocity; a dot when it is still.
-          var speed = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
-          var tail = speed * layer.tail > MAX_TAIL ? MAX_TAIL / speed : layer.tail;
-          ctx.moveTo(p.x - p.vx * tail, p.y - p.vy * tail);
-          ctx.lineTo(p.x + 0.01, p.y);
+    var i;
+    for (i = 0; i < particles.length; i++) particles[i].zone = zoneOf(particles[i]);
+
+    for (var z = 0; z < ZONE_ALPHA.length; z++) {
+      for (var l = 0; l < LAYERS.length; l++) {
+        for (var c = 0; c < 2; c++) {
+          var accent = c === 1;
+          var any = false;
+          ctx.beginPath();
+          for (i = 0; i < particles.length; i++) {
+            var p = particles[i];
+            if (p.zone !== z || p.layer !== l || p.accent !== accent) continue;
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p.x + 0.01, p.y);
+            any = true;
+          }
+          if (!any) continue;
+          var alpha = Math.min(palette.alpha[l] + (accent ? 0.25 : 0), 0.9) * ZONE_ALPHA[z];
+          ctx.strokeStyle = 'rgba(' + (accent ? palette.accent : palette.ink) + ',' + alpha.toFixed(3) + ')';
+          ctx.lineWidth = LAYERS[l].size;
+          ctx.stroke();
         }
-        var alpha = palette.alpha[l] + (accent ? 0.25 : 0);
-        ctx.strokeStyle = 'rgba(' + (accent ? palette.accent : palette.ink) + ',' + Math.min(alpha, 0.9) + ')';
-        ctx.lineWidth = layer.size;
-        ctx.stroke();
       }
     }
   }
@@ -255,6 +343,26 @@
   }
 
   /* ---------- wiring ---------- */
+
+  function toLocal(e) {
+    var r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  // Mouse and pen only: a finger scrolling the page should not stir the field.
+  hero.addEventListener('pointermove', function (e) {
+    if (e.pointerType === 'touch') return;
+    var pt = toLocal(e);
+    pointer.x = pt.x;
+    pointer.y = pt.y;
+    pointer.on = true;
+  });
+  hero.addEventListener('pointerleave', function () { pointer.on = false; });
+  hero.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'touch') return;
+    var pt = toLocal(e);
+    ripple(pt.x, pt.y);
+  });
 
   new IntersectionObserver(function (entries) {
     onScreen = entries[0].isIntersecting;
@@ -279,186 +387,6 @@
   resize();
   startIntro();
   wake();
-})();
-
-/* ========================================
-   Folder sparks
-   Short-lived particles for the blog folders: a puff out of the folder's
-   mouth as it opens, and dust drawn back into it as it closes. They live on
-   one fixed canvas that only runs while something is in the air.
-   Positions are kept in page coordinates so a scroll mid-flight does not
-   drag them along with the viewport.
-   ======================================== */
-
-(function () {
-  'use strict';
-
-  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  var canvas = null;
-  var ctx = null;
-  var W = 0, H = 0;
-  var sparks = [];
-  var frame = 0;
-  var lastTime = 0;
-
-  var GRAVITY = 0.17;           // px per 60 Hz frame, squared
-  var DRAG = 0.962;
-  var INK_SHARE = 0.2;          // the rest take the folder's colour
-  var MAX_TAIL = 18;            // px
-
-  function hexToRgb(hex) {
-    hex = hex.trim().replace('#', '');
-    if (hex.length === 3) hex = hex.replace(/./g, '$&$&');
-    var n = parseInt(hex, 16);
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255].join(',');
-  }
-
-  function inkRgb() {
-    return hexToRgb(getComputedStyle(document.documentElement).getPropertyValue('--text-primary'));
-  }
-
-  function fit() {
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = window.innerWidth;
-    H = window.innerHeight;
-    canvas.width = Math.round(W * dpr);
-    canvas.height = Math.round(H * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.lineCap = 'round';
-  }
-
-  function ready() {
-    if (reduceMotion.matches) return false;
-    if (!canvas) {
-      canvas = document.createElement('canvas');
-      if (!canvas.getContext) return false;
-      canvas.className = 'spark-layer';
-      canvas.setAttribute('aria-hidden', 'true');
-      document.body.appendChild(canvas);
-      ctx = canvas.getContext('2d');
-      fit();
-      window.addEventListener('resize', fit);
-    }
-    return true;
-  }
-
-  function rand(a, b) { return a + Math.random() * (b - a); }
-
-  // A puff thrown up and out of (x, y), then falling. Viewport coordinates.
-  function burst(x, y, color, count) {
-    if (!ready()) return;
-    var rgb = hexToRgb(color);
-    var ink = inkRgb();
-    var now = performance.now();
-    for (var i = 0; i < count; i++) {
-      var a = -Math.PI / 2 + rand(-1.2, 1.2);
-      var v = rand(2.2, 8.5);
-      sparks.push({
-        kind: 'burst',
-        x: x + window.scrollX + rand(-14, 14),
-        y: y + window.scrollY + rand(-3, 3),
-        vx: Math.cos(a) * v,
-        vy: Math.sin(a) * v,
-        born: now + rand(0, 150),
-        life: rand(650, 1250),
-        size: rand(1, 2.6),
-        rgb: Math.random() < INK_SHARE ? ink : rgb,
-      });
-    }
-    wake();
-  }
-
-  // Dust starting inside each of `rects` and drawn into (x, y).
-  function gather(rects, x, y, color, perRect) {
-    if (!ready()) return;
-    var rgb = hexToRgb(color);
-    var ink = inkRgb();
-    var now = performance.now();
-    rects.forEach(function (r) {
-      for (var i = 0; i < perRect; i++) {
-        var sx = rand(r.left, r.right) + window.scrollX;
-        var sy = rand(r.top, r.bottom) + window.scrollY;
-        sparks.push({
-          kind: 'gather',
-          x: sx, y: sy,
-          sx: sx, sy: sy,
-          tx: x + window.scrollX + rand(-10, 10),
-          ty: y + window.scrollY + rand(-4, 4),
-          bend: rand(-0.22, 0.22),      // sideways bow of its path
-          born: now + rand(0, 90),
-          life: rand(260, 480),
-          size: rand(1, 2.4),
-          rgb: Math.random() < INK_SHARE ? ink : rgb,
-        });
-      }
-    });
-    wake();
-  }
-
-  function tick(now) {
-    var k = Math.min((now - lastTime) / 16.67, 3) || 1;
-    lastTime = now;
-    var ox = window.scrollX;
-    var oy = window.scrollY;
-    ctx.clearRect(0, 0, W, H);
-
-    var alive = [];
-    for (var i = 0; i < sparks.length; i++) {
-      var s = sparks[i];
-      var age = (now - s.born) / s.life;
-      if (age >= 1) continue;
-      alive.push(s);
-      if (age < 0) continue;
-
-      var x0, y0, alpha;
-      if (s.kind === 'burst') {
-        x0 = s.x - s.vx * 2.2;
-        y0 = s.y - s.vy * 2.2;
-        s.vy += GRAVITY * k;
-        s.vx *= Math.pow(DRAG, k);
-        s.vy *= Math.pow(DRAG, k);
-        s.x += s.vx * k;
-        s.y += s.vy * k;
-        alpha = age < 0.55 ? 0.95 : 0.95 * (1 - (age - 0.55) / 0.45);
-      } else {
-        // Ease in: slow to leave, quick to arrive, along a bowed path.
-        var e = age * age;
-        var bow = Math.sin(e * Math.PI) * s.bend;
-        var nx = s.sx + (s.tx - s.sx) * e - (s.ty - s.sy) * bow;
-        var ny = s.sy + (s.ty - s.sy) * e + (s.tx - s.sx) * bow;
-        // Tail back along this frame's move, capped so the fast final
-        // stretch stays a short comet rather than a long line.
-        var mx = nx - s.x;
-        var my = ny - s.y;
-        var moved = Math.sqrt(mx * mx + my * my);
-        var keep = moved > MAX_TAIL ? MAX_TAIL / moved : 1;
-        x0 = nx - mx * keep;
-        y0 = ny - my * keep;
-        s.x = nx;
-        s.y = ny;
-        alpha = Math.min(1, age * 5) * 0.9;
-      }
-
-      ctx.beginPath();
-      ctx.moveTo(x0 - ox, y0 - oy);
-      ctx.lineTo(s.x - ox + 0.01, s.y - oy);
-      ctx.strokeStyle = 'rgba(' + s.rgb + ',' + alpha.toFixed(3) + ')';
-      ctx.lineWidth = s.size;
-      ctx.stroke();
-    }
-
-    sparks = alive;
-    frame = sparks.length ? requestAnimationFrame(tick) : 0;
-    if (!frame) ctx.clearRect(0, 0, W, H);
-  }
-
-  function wake() {
-    if (frame || !sparks.length) return;
-    lastTime = performance.now();
-    frame = requestAnimationFrame(tick);
-  }
-
-  window.Sparks = { burst: burst, gather: gather };
 })();
 
 /* ========================================
