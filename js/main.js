@@ -428,6 +428,7 @@ function cardHtml(p) {
     + '<h3 class="bc-title">' + t(p.title) + '</h3>'
     + '<p class="bc-desc">' + t(p.desc) + '</p>'
     + '<div class="bc-tags">' + tags + '</div>'
+    + '<span class="bc-paper" aria-hidden="true"></span>'
     + '</a>';
 }
 
@@ -503,26 +504,81 @@ function folderMouth(catId) {
   return { x: r.left + r.width / 2, y: r.top + r.height * 0.3 };
 }
 
-// Offset that puts a card's centre on the mouth of its folder.
-function tuckedTransform(card, i) {
+// Offset from a card's resting place to the mouth of its folder.
+function mouthOffset(card) {
   var mouth = folderMouth(card.getAttribute('data-cat'));
-  if (!mouth) return 'scale(0.9)';
+  if (!mouth) return null;
   var r = card.getBoundingClientRect();
-  var dx = mouth.x - (r.left + r.width / 2);
-  var dy = mouth.y - (r.top + r.height / 2);
+  return { x: mouth.x - (r.left + r.width / 2), y: mouth.y - (r.top + r.height / 2) };
+}
+
+function tuckedTransform(card, i) {
+  var off = mouthOffset(card);
+  if (!off) return 'scale(0.9)';
   var tilt = (i % 2 ? 1 : -1) * (6 + (i % 3) * 4);
-  return 'translate(' + dx + 'px,' + dy + 'px) scale(0.12) rotate(' + tilt + 'deg)';
+  return 'translate(' + off.x + 'px,' + off.y + 'px) scale(0.12) rotate(' + tilt + 'deg)';
+}
+
+// The path of one sheet leaving its folder: tossed up out of the mouth as a
+// small sheet of paper, hanging for a moment, then dropping onto its place
+// while it grows into the card, with a small settle on landing. Sampled into
+// keyframes so the rise, the fall and the sideways drift can each have their
+// own pacing.
+var TOSS_END = 0.34;      // fraction of the flight spent going up
+var LAND_AT = 0.88;       // touchdown; the rest is the settle
+
+function flightFrames(off, i) {
+  var side = i % 2 ? 1 : -1;
+  var lift = 96 + (i % 3) * 30;                 // px above the mouth at the top
+  var fan = side * (24 + (i % 4) * 22);         // px sideways by the top
+  var spin = side * (14 + (i % 3) * 7);         // deg of tilt at the top
+  var topX = off.x + fan;
+  var topY = off.y - lift;
+  var frames = [];
+
+  function add(at, x, y, sx, sy, deg) {
+    frames.push({
+      offset: at,
+      transform: 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) '
+        + 'rotate(' + deg.toFixed(2) + 'deg) scale(' + sx.toFixed(4) + ',' + sy.toFixed(4) + ')',
+    });
+  }
+
+  var n, k, u, e;
+  // Up: fast out of the mouth, slowing to a stop at the top.
+  for (n = 10, k = 0; k < n; k++) {
+    u = k / n;
+    e = 1 - (1 - u) * (1 - u);
+    var s1 = 0.1 + 0.1 * e;
+    add(u * TOSS_END, off.x + fan * e, off.y - lift * e, s1, s1, spin * e);
+  }
+  // Down: gathering speed like a dropped sheet, straightening and growing.
+  for (n = 18, k = 0; k <= n; k++) {
+    u = k / n;
+    var fall = u * u;
+    var across = u * u * (3 - 2 * u);
+    var s2 = 0.2 + 0.8 * Math.pow(u, 1.6);
+    add(TOSS_END + u * (LAND_AT - TOSS_END), topX * (1 - across), topY * (1 - fall), s2, s2, spin * (1 - across));
+  }
+  // Settle: it gives a little under its own weight, then rests.
+  add(LAND_AT + (1 - LAND_AT) * 0.4, 0, 5, 1.012, 0.984, 0);
+  add(1, 0, 0, 1, 1, 0);
+  return frames;
 }
 
 function flyOut(cards) {
-  var step = cards.length > 8 ? 32 : 60;
+  var step = cards.length > 8 ? 42 : 80;
   cards.forEach(function (card, i) {
-    var opts = { delay: i * step, fill: 'backwards' };
-    card.animate(
-      [{ transform: tuckedTransform(card, i) }, { transform: 'translate(0,0) scale(1) rotate(0deg)' }],
-      Object.assign({ duration: 640, easing: 'cubic-bezier(0.2, 1.12, 0.32, 1)' }, opts)
-    );
-    card.animate([{ opacity: 0 }, { opacity: 1 }], Object.assign({ duration: 220, easing: 'ease-out' }, opts));
+    var off = mouthOffset(card);
+    if (!off) return;
+    var opts = { duration: 980, delay: i * step, fill: 'backwards', easing: 'linear' };
+    card.animate(flightFrames(off, i), opts);
+    card.animate([{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1 }], opts);
+    // It is a blank sheet in the air and turns into the card as it lands.
+    var paper = card.querySelector('.bc-paper');
+    if (paper) {
+      paper.animate([{ opacity: 1 }, { opacity: 1, offset: 0.66 }, { opacity: 0, offset: 0.94 }, { opacity: 0 }], opts);
+    }
   });
 }
 
@@ -532,6 +588,8 @@ function flyBack(panel, cards) {
       [{ transform: 'translate(0,0) scale(1) rotate(0deg)', opacity: 1 }, { transform: tuckedTransform(card, i), opacity: 0 }],
       { duration: FLY_BACK_MS, easing: 'cubic-bezier(0.5, 0, 0.85, 0.4)', fill: 'forwards' }
     );
+    var paper = card.querySelector('.bc-paper');
+    if (paper) paper.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FLY_BACK_MS * 0.6, fill: 'forwards' });
   });
   panel.querySelectorAll('.bg-head, .blog-collapse').forEach(function (el) {
     el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FLY_BACK_MS, fill: 'forwards' });
