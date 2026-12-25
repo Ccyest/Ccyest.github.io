@@ -8,8 +8,8 @@ const i18n = {
   'nav.resume':     { en: 'Resume',    zh: '简历' },
 
   'hero.greeting':  { en: "Hello, I'm",          zh: '你好，我是' },
-  'hero.desc':      { en: 'Member of Technical Staff at RadixArk. Ex-Salesforce Software Engineer. Core contributor to SGLang-Omni, focused on LLM inference serving, multi-GPU inference pipelines. Community dev‑rel, blog writer.',
-                      zh: 'RadixArk Member of Technical Staff。前 Salesforce 软件工程师。SGLang-Omni 核心贡献者。专注于 LLM 推理服务、多 GPU 推理流水线。社区开发者关系，博客创作。' },
+  'hero.desc':      { en: 'Member of Technical Staff at RadixArk. Ex-Salesforce Software Engineer. SGLang Maintainer. Core contributor to SGLang-Omni, focused on LLM inference serving, multi-GPU inference pipelines. Community dev‑rel, blog writer.',
+                      zh: 'RadixArk Member of Technical Staff。前 Salesforce 软件工程师。SGLang 维护者。SGLang-Omni 核心贡献者。专注于 LLM 推理服务、多 GPU 推理流水线。社区开发者关系，博客创作。' },
 
   'research.title':    { en: 'Research Interests', zh: '研究方向' },
   'research.subtitle': { en: 'Focused on making large language models faster, cheaper, and more accessible.',
@@ -55,8 +55,8 @@ const i18n = {
   'resume.oss1.title': { en: 'SGLang-Omni — Core Contributor',
                          zh: 'SGLang-Omni — 核心贡献者' },
   'resume.oss2.date':  { en: 'September 2025 – Present', zh: '2025年9月 – 至今' },
-  'resume.oss2.title': { en: 'SGLang — OSS Contributor',
-                         zh: 'SGLang — 开源贡献者' },
+  'resume.oss2.title': { en: 'SGLang — Maintainer',
+                         zh: 'SGLang — 维护者' },
   'resume.oss2.desc':  { en: 'Created and presented official SGLang tutorial videos (Diffusion, Cookbook). Expanded test coverage for OpenAI-compatible API endpoints across multiple PRs.',
                          zh: '制作并发布 SGLang 官方教程视频（Diffusion、Cookbook）。通过多个 PR 扩展了 OpenAI 兼容 API 端点的测试覆盖率。' },
 
@@ -318,22 +318,13 @@ const posts = [
    ======================================== */
 
 let currentLang = localStorage.getItem('lang') || 'en';
-let currentTheme = localStorage.getItem('theme') || 'light';
 let blogView = null;   // null: every folder closed · 'all' · or one category id
 
 /* ========================================
    Theme Toggle
    ======================================== */
 
-function setTheme(theme) {
-  currentTheme = theme;
-  document.documentElement.setAttribute('data-theme', theme);
-  localStorage.setItem('theme', theme);
-}
-
-document.getElementById('theme-toggle').addEventListener('click', function () {
-  setTheme(currentTheme === 'light' ? 'dark' : 'light');
-});
+document.getElementById('theme-toggle').addEventListener('click', window.toggleTheme);
 
 /* ========================================
    Language Toggle

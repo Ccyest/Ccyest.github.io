@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light" data-lang="en">
+<html lang="en" data-lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,12 +8,11 @@
   <meta property="og:title" content="Yichi Zhang">
   <meta property="og:description" content="LLM Serving, Infrastructure, and Inference Optimization">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+  <script src="js/theme.js"></script>
   <link rel="stylesheet" href="css/style.css">
   <script>
     (function(){
-      var t = localStorage.getItem('theme') || 'light';
       var l = localStorage.getItem('lang') || 'en';
-      document.documentElement.setAttribute('data-theme', t);
       document.documentElement.setAttribute('data-lang', l);
       document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
     })();
@@ -54,7 +53,7 @@
       <div class="hero-text">
         <p class="hero-greeting anim-item" data-i18n="hero.greeting">Hello, I'm</p>
         <h1 class="hero-name anim-item">Yichi Zhang</h1>
-        <p class="hero-desc anim-item" data-i18n="hero.desc">Member of Technical Staff at RadixArk. Ex-Salesforce Software Engineer. Core contributor to SGLang-Omni, focused on LLM inference serving, multi-GPU inference pipelines. Community dev‑rel, blog writer.</p>
+        <p class="hero-desc anim-item" data-i18n="hero.desc">Member of Technical Staff at RadixArk. Ex-Salesforce Software Engineer. SGLang Maintainer. Core contributor to SGLang-Omni, focused on LLM inference serving, multi-GPU inference pipelines. Community dev‑rel, blog writer.</p>
         <div class="hero-actions anim-item">
           <a href="https://github.com/Ccyest" target="_blank" rel="noopener" class="btn btn-ghost">GitHub</a>
           <a href="https://x.com/YichiZ03" target="_blank" rel="noopener" class="btn btn-ghost">X</a>
@@ -166,7 +165,7 @@
             <div class="tl-dot"></div>
             <div class="tl-content">
               <span class="tl-date" data-i18n="resume.oss2.date">September 2025 – Present</span>
-              <h4 class="tl-title" data-i18n="resume.oss2.title">SGLang — OSS Contributor</h4>
+              <h4 class="tl-title" data-i18n="resume.oss2.title">SGLang — Maintainer</h4>
               <p class="tl-desc" data-i18n="resume.oss2.desc">Created and presented official SGLang tutorial videos (Diffusion, Cookbook). Expanded test coverage for OpenAI-compatible API endpoints across multiple PRs.</p>
             </div>
           </div>

@@ -2,8 +2,12 @@
    Language Toggle for Blog Posts
    ======================================== */
 
-[data-lang="en"] .lang-zh { display: none !important; }
-[data-lang="zh"] .lang-en { display: none !important; }
+[data-lang='en'] .lang-zh {
+  display: none !important;
+}
+[data-lang='zh'] .lang-en {
+  display: none !important;
+}
 
 /* ========================================
    Blog Post Layout
@@ -11,7 +15,7 @@
 
 .post-header {
   padding: calc(var(--nav-h) + 60px) 24px 48px;
-  max-width: 780px;
+  max-width: 898px;
   margin: 0 auto;
 }
 
@@ -42,30 +46,34 @@
   font-size: 14px;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
+  font: 12px var(--mono);
 }
 
 .post-tag {
   font-size: 12px;
   font-weight: 500;
-  padding: 3px 10px;
-  border-radius: 980px;
-  background: var(--tag-bg);
+  padding: 0;
+  border-radius: 0;
+  background: none;
   color: var(--text-secondary);
 }
 
 .post-title {
-  font-size: 42px;
+  font-size: clamp(36px, 4.2vw, 43px);
   font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
+  letter-spacing: -0.042em;
+  line-height: 1.2;
   margin-bottom: 20px;
+  font-family: var(--display);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 .post-subtitle {
-  font-size: 20px;
+  font-size: 17px;
   color: var(--text-secondary);
-  line-height: 1.55;
-  max-width: 640px;
+  line-height: 1.85;
+  max-width: 800px;
 }
 
 .post-reference {
@@ -89,9 +97,10 @@
    ======================================== */
 
 .post-body {
-  max-width: 780px;
+  max-width: 792px;
   margin: 0 auto;
   padding: 0 24px 120px;
+  overflow-wrap: anywhere;
 }
 
 .post-body h2 {
@@ -130,7 +139,7 @@
 
 .post-body p {
   font-size: 17px;
-  line-height: 1.7;
+  line-height: 1.9;
   color: var(--text-primary);
   margin-bottom: 20px;
 }
@@ -148,7 +157,7 @@
 
 .post-body li {
   font-size: 17px;
-  line-height: 1.7;
+  line-height: 1.9;
   color: var(--text-primary);
   margin-bottom: 8px;
 }
@@ -163,8 +172,8 @@
 
 .post-body a {
   text-decoration: underline;
-  text-decoration-color: rgba(0, 113, 227, 0.3);
-  text-underline-offset: 2px;
+  text-decoration-color: var(--quiet);
+  text-underline-offset: 3px;
   transition: text-decoration-color 0.2s ease;
 }
 
@@ -200,7 +209,7 @@
 
 /* SVG diagrams ship with fixed light-mode colors — keep them on a light
    canvas so they stay legible in dark theme too. */
-.post-img img[src$=".svg"] {
+.post-img img[src$='.svg'] {
   background: #ffffff;
   padding: 20px;
 }
@@ -267,14 +276,10 @@
   margin: 24px 0;
   padding: 20px 24px;
   border-radius: var(--radius-sm);
-  background: #1c1c1e;
+  background: #161618;
   overflow-x: auto;
   border: 1px solid rgba(255, 255, 255, 0.06);
   -webkit-overflow-scrolling: touch;
-}
-
-[data-theme='light'] .post-body pre {
-  background: #1c1c1e;
 }
 
 .post-body pre code {
@@ -414,5 +419,46 @@
   .post-img {
     margin-left: -16px;
     margin-right: -16px;
+  }
+}
+
+.post-tag::before {
+  content: '/';
+  margin-right: 12px;
+  color: var(--quiet);
+}
+
+[data-theme='dark'] .post-header {
+  max-width: 1020px;
+  text-align: center;
+}
+
+[data-theme='dark'] .post-meta {
+  justify-content: center;
+}
+
+[data-theme='dark'] .post-subtitle {
+  margin-inline: auto;
+  text-wrap: balance;
+}
+
+[data-theme='dark'] .post-body :is(p, li) {
+  color: var(--text-secondary);
+}
+
+[data-theme='dark'] .post-body strong {
+  color: var(--text-primary);
+}
+
+.post-body mjx-container {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.25em;
+}
+
+@media (min-width: 769px) {
+  [data-theme='dark'] .post-title {
+    font-size: clamp(34px, 4.5vw, 62px);
   }
 }
