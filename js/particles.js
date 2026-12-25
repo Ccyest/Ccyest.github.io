@@ -1,10 +1,5 @@
 /* ========================================
    Hero particles
-   A field of small round dots drifting along a slow flow field behind the
-   hero. On load they first gather into the name, hold while the real heading
-   fades in over them, then let go into the flow. The cursor pushes them
-   aside; a press sends out a ripple. Dots passing behind the hero text are
-   drawn much fainter so they never compete with the words.
    ======================================== */
 
 (function () {
@@ -14,81 +9,102 @@
   if (!canvas || !canvas.getContext) return;
 
   var hero = canvas.parentElement;
-  var title = hero.querySelector('.hero-name');
   var textBlock = hero.querySelector('.hero-text');
   var portrait = hero.querySelector('.hero-photo');
   var ctx = canvas.getContext('2d');
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-
-  // Three depth layers: far ones are smaller, fainter and slower.
-  // `size` is the dot's diameter in px.
-  var LAYERS = [
-    { size: 0.92, speed: 0.07 },
-    { size: 1.38, speed: 0.12 },
-    { size: 2.4, speed: 0.19 },
-  ];
-  var ALPHA = { light: [0.24, 0.42, 0.68], dark: [0.39, 0.63, 0.96] };
-  var ACCENT_SHARE = 0.22;      // fraction of particles drawn in the accent colour
-  // Dots are faded by where they are relative to the hero text: behind it,
-  // in a feathered band around it, or out in the open.
-  var ZONE_ALPHA = [0, 0.35, 1];
-  var CLEAR_PAD = 14;           // px the faint zone extends past the text
-  var CLEAR_FEATHER = 44;       // px width of the half-faded band around it
   var POINTER_RADIUS = 150;
   var RIPPLE_RADIUS = 260;
-  var GATHER_MS = 1100;         // flying in to form the name
-  var HOLD_MS = 800;            // sitting under the heading while it fades in
-
   var W = 0, H = 0;
   var particles = [];
   var pointer = { x: 0, y: 0, on: false };
-  var clear = null;             // the text's box in canvas coordinates
-  var clearAge = 0;
-  var palette = { ink: '29,29,31', accent: '0,113,227', alpha: ALPHA.light };
-  var phase = 'flow';           // 'gather' -> 'hold' -> 'flow'
-  var phaseStart = 0;
   var onScreen = true;
   var frame = 0;
   var lastTime = 0;
-
-  /* ---------- setup ---------- */
-
-  function hexToRgb(hex) {
-    hex = hex.trim().replace('#', '');
-    if (hex.length === 3) hex = hex.replace(/./g, '$&$&');
-    var n = parseInt(hex, 16);
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255].join(',');
-  }
-
-  function readPalette() {
-    var cs = getComputedStyle(document.documentElement);
-    palette.ink = hexToRgb(cs.getPropertyValue('--text-primary'));
-    palette.accent = hexToRgb(cs.getPropertyValue('--accent'));
-    palette.alpha = document.documentElement.getAttribute('data-theme') === 'dark' ? ALPHA.dark : ALPHA.light;
-  }
-
-  var bandWidth;
   var age = 0;
-  var stacked;
-  var crest;
-  var navHeight;
   var pulse = null;
+  var dark, bounds, photo, navHeight, spread;
+  var arms;
+  var SAMPLES = 256;
+  var CLEARANCE = 22; // larger than the widest dust sprite radius
+  var sizes = [0.95, 1.38, 2.1];
+  var speeds = [0.045, 0.09, 0.155];
+  var buckets = Array.from({ length: 3 * 8 }, function () { return []; });
+  var dust = document.createElement('canvas');
+  var glint = document.createElement('canvas');
 
-  function makeParticle() {
-    // A narrow core and a broader falloff, sampled once so stars never flicker.
-    var scatter = Math.random() + Math.random() + Math.random() - 1.5;
+  function makeParticle(index) {
+    // Stagger the rare bright stars so they do not clump at random.
+    var flare = index % 800 === 0;
+    var pair = Math.floor(index / 1600);
     var depth = Math.random();
+    var scatter = Math.random() + Math.random() + Math.random() - 1.5;
     return {
-      u: Math.random(),
-      lane: scatter * (Math.random() < 0.58 ? 0.24 : 0.85),
+      arm: flare ? (index / 800) % 2 : Math.random() < 0.56 ? 0 : 1,
+      u: flare ? (0.42 + pair * 0.618 + Math.random() * 0.05) % 1 : Math.random(),
+      lane: scatter * (Math.random() < 0.49 ? 0.12 : 1.15),
+      strand: Math.random() < 0.57 ? 0 : Math.random() < 0.5 ? 1 : 2,
       phase: Math.random() * 2 * Math.PI,
-      layer: depth < 0.83 ? 0 : depth < 0.99 ? 1 : 2,
-      accent: Math.random() < ACCENT_SHARE,
+      layer: flare ? 2 : depth < 0.8 ? 0 : depth < 0.976 ? 1 : 2,
+      flare: flare,
+      mist: Math.random() < 0.15,
       x: 0, y: 0, vx: 0, vy: 0,
-      held: false,              // true while it has a place in the name
-      tx: 0,
-      ty: 0,
     };
+  }
+
+  // The curves bend around the two columns by day and the central portrait
+  // at night. The control points beyond the viewport keep the wrap invisible.
+  function makeArm(x0, y0, x1, y1, x2, y2, x3, y3) {
+    var points = [];
+    for (var i = 0; i <= SAMPLES; i++) {
+      var u = i / SAMPLES;
+      var v = 1 - u;
+      var x = W * (v * v * v * x0 + 3 * v * v * u * x1 + 3 * v * u * u * x2 + u * u * u * x3);
+      var y = H * (v * v * v * y0 + 3 * v * v * u * y1 + 3 * v * u * u * y2 + u * u * u * y3);
+      var dx = W * (v * v * (x1 - x0) + 2 * v * u * (x2 - x1) + u * u * (x3 - x2));
+      var dy = H * (v * v * (y1 - y0) + 2 * v * u * (y2 - y1) + u * u * (y3 - y2));
+      var length = Math.sqrt(dx * dx + dy * dy);
+      points.push({ x: x, y: y, nx: -dy / length, ny: dx / length, strands: [0, 0, 0] });
+    }
+    return points;
+  }
+
+  function measureLayout() {
+    var c = canvas.getBoundingClientRect();
+    bounds = Array.from(textBlock.children, function (row) {
+      var left = row.getBoundingClientRect().left - c.left;
+      var top = row.offsetParent.offsetTop + row.offsetTop;
+      var right = left + Math.max(row.offsetWidth, row.scrollWidth);
+      if (row.classList.contains('hero-actions')) {
+        left = row.firstElementChild.getBoundingClientRect().left - c.left;
+        right = row.lastElementChild.getBoundingClientRect().right - c.left;
+      }
+      return { left: left, top: top, right: right, bottom: top + row.offsetHeight };
+    });
+    // Ignore the photo's entrance translation when reserving its final position.
+    photo = {
+      x: portrait.offsetParent.offsetLeft + portrait.offsetLeft + portrait.offsetWidth / 2,
+      y: portrait.offsetParent.offsetTop + portrait.offsetTop + portrait.offsetHeight / 2,
+      radius: portrait.offsetWidth / 2,
+    };
+    spread = Math.min(W * 0.18, H * 0.18, 200);
+    if (W <= 768 || (dark && W < 960)) {
+      var top = (photo.y - photo.radius + navHeight) / (2 * H);
+      arms = [
+        makeArm(-0.18, 0.56, 0.14, top - 0.11, 0.58, top - 0.08, 1.15, top + 0.23),
+        makeArm(1.29, 0.58, 0.94, 0.91, 0.6, 0.89, -0.2, 0.96),
+      ];
+    } else if (dark) {
+      arms = [
+        makeArm(-0.12, 0.92, 0.15, 0.19, 0.32, 0.18, 0.91, 0.01),
+        makeArm(1.13, 0.04, 0.89, 0.81, 0.69, 0.98, 0.08, 0.91),
+      ];
+    } else {
+      arms = [
+        makeArm(-0.13, 0.54, 0.31, 0.005, 0.62, 0.11, 1.15, 0.28),
+        makeArm(1.14, 0.29, 0.86, 0.96, 0.45, 0.86, -0.16, 0.78),
+      ];
+    }
   }
 
   function resize() {
@@ -99,185 +115,67 @@
     canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.lineCap = 'round';
-
-    var count = Math.min(14000, Math.round(W * (W < 600 ? 5 : 8)));
-    while (particles.length < count) particles.push(makeParticle());
+    dark = document.documentElement.dataset.theme === 'dark';
+    navHeight = parseFloat(getComputedStyle(hero).getPropertyValue('--nav-h'));
+    measureLayout();
+    var count = Math.min(34000, Math.round(W * 22));
+    while (particles.length < count) particles.push(makeParticle(particles.length));
     particles.length = count;
-    measureClear();
+    makeGlint();
+    updateArms();
     particles.forEach(function (p) { place(p, 0); });
-    if (phase !== 'flow') release();
     draw();
   }
 
-  // Where the hero text sits. Re-measured now and then, since a language
-  // switch or a late font changes its size without resizing the hero.
-  function measureClear() {
-    clearAge = 0;
-    if (!textBlock) { clear = null; return; }
-    var c = canvas.getBoundingClientRect();
-    var r = textBlock.getBoundingClientRect();
-    stacked = portrait.offsetTop < textBlock.offsetTop;
-    var top = portrait.offsetParent.offsetTop + portrait.offsetTop;
-    navHeight = parseFloat(getComputedStyle(hero).getPropertyValue('--nav-h'));
-    crest = navHeight + (top - navHeight) * 0.43;
-    bandWidth = Math.min(H * 0.095, W * 0.075);
-    clear = {
-      left: r.left - c.left - CLEAR_PAD,
-      right: r.right - c.left + CLEAR_PAD,
-      top: r.top - c.top - CLEAR_PAD,
-      bottom: r.bottom - c.top + CLEAR_PAD,
-    };
-  }
-
-  function zoneOf(p) {
-    if (p.held || !clear) return 2;
-    var dx = Math.max(clear.left - p.x, 0, p.x - clear.right);
-    var dy = Math.max(clear.top - p.y, 0, p.y - clear.bottom);
-    if (dx === 0 && dy === 0) return 0;
-    return dx * dx + dy * dy < CLEAR_FEATHER * CLEAR_FEATHER ? 1 : 2;
-  }
-
-  /* ---------- the name, as points ---------- */
-
-  // Draw the heading off-screen with its own font and read back where the
-  // ink is, so particles can stand exactly where the letters will appear.
-  function titlePoints() {
-    if (!title) return [];
-    var cs = getComputedStyle(title);
-    var fontSize = parseFloat(cs.fontSize);
-    var lineH = parseFloat(cs.lineHeight) || fontSize * 1.1;
-    if (title.offsetHeight > lineH * 1.6) return [];   // wrapped onto two lines
-
-    // offsetLeft/Top ignore the heading's entrance transform.
-    var left = 0, top = 0;
-    for (var el = title; el && el !== hero; el = el.offsetParent) {
-      left += el.offsetLeft;
-      top += el.offsetTop;
+  // Fade by distance after displacement, so even a wave cannot push a star
+  // onto the text. The minimum gap includes the full radius of a glint.
+  function visibility(p) {
+    var px = p.x - photo.x, py = p.y - photo.y;
+    var gap = Math.sqrt(px * px + py * py) - photo.radius;
+    var feather = spread * 0.48;
+    for (var i = 0; i < bounds.length; i++) {
+      var row = bounds[i];
+      var dy = Math.max(row.top - p.y, 0, p.y - row.bottom);
+      if (dy > feather + CLEARANCE) continue;
+      var dx = Math.max(row.left - p.x, 0, p.x - row.right);
+      gap = Math.min(gap, Math.sqrt(dx * dx + dy * dy));
     }
+    var a = Math.min(1, (gap - CLEARANCE) / feather, (p.y - navHeight) / 38);
+    return a <= 0 ? 0 : a * a * (3 - 2 * a);
+  }
 
-    var pad = 16;
-    var off = document.createElement('canvas');
-    off.width = title.offsetWidth + pad * 2;
-    off.height = Math.ceil(lineH) + pad * 2;
-    var o = off.getContext('2d', { willReadFrequently: true });
-    o.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
-    if ('letterSpacing' in o) o.letterSpacing = cs.letterSpacing;
-
-    var text = title.textContent.trim();
-    var m = o.measureText(text);
-    var ascent = m.fontBoundingBoxAscent || fontSize * 0.92;
-    var descent = m.fontBoundingBoxDescent || fontSize * 0.24;
-    var baseline = pad + (lineH - (ascent + descent)) / 2 + ascent;
-    var centred = cs.textAlign === 'center';
-    o.textAlign = centred ? 'center' : 'left';
-    o.fillText(text, centred ? off.width / 2 : pad, baseline);
-
-    var step = fontSize > 50 ? 3 : 2;
-    var data = o.getImageData(0, 0, off.width, off.height).data;
-    var points = [];
-    for (var y = 0; y < off.height; y += step) {
-      for (var x = 0; x < off.width; x += step) {
-        if (data[(y * off.width + x) * 4 + 3] > 128) {
-          points.push({ x: left - pad + x, y: top - pad + y });
-        }
+  // Sample the moving filaments once per frame, then interpolate between
+  // samples. Nearby stars share a current but travel at different speeds.
+  function updateArms() {
+    var t = age * 0.003;
+    arms.forEach(function (arm, index) {
+      for (var i = 0; i <= SAMPLES; i++) {
+        var q = arm[i];
+        var u = i / SAMPLES + index * 0.38;
+        var drift = 0.095 * Math.sin(u * 11 - t) + 0.045 * Math.cos(u * 23 + t);
+        q.strands[0] = drift;
+        q.strands[1] = drift + 0.55 * Math.sin(u * 9 + t * 0.4) + 0.12;
+        q.strands[2] = drift + 0.22 * Math.cos(u * 17 - t * 0.7) - 0.2;
+        q.width = 0.68 + 0.22 * Math.sin(17 * u - t) + 0.14 * Math.cos(33 * u + t);
+        var taper = Math.min(1, i / 32, (SAMPLES - i) / 32);
+        q.light = taper * (0.87 + 0.21 * Math.sin(15 * u + t) + 0.12 * Math.cos(39 * u - t));
       }
-    }
-    return points;
-  }
-
-  function startIntro() {
-    if (reduceMotion.matches || window.scrollY > H * 0.5) return;
-    var points = titlePoints();
-    if (points.length === 0) return;
-
-    // Leave at least a third of the particles drifting freely.
-    var seats = Math.min(points.length, Math.floor(particles.length * 0.55));
-    var stride = points.length / seats;
-    for (var i = 0; i < seats; i++) {
-      var p = particles[i];
-      var pt = points[Math.floor(i * stride)];
-      p.held = true;
-      p.tx = pt.x;
-      p.ty = pt.y;
-    }
-    // The real heading waits (see .hero.is-assembling) until they arrive.
-    hero.classList.add('is-assembling');
-    phase = 'gather';
-    phaseStart = performance.now();
-  }
-
-  function release() {
-    particles.forEach(function (p) {
-      if (!p.held) return;
-      p.held = false;
-      p.vx = 0;
-      p.vy = 0;
     });
-    hero.classList.remove('is-assembling');
-    phase = 'flow';
-  }
-
-  /* ---------- motion ---------- */
-
-  // Flow velocity at a point: three slowly moving waves, each pushing along
-  // its own crests. A field built this way has no sinks, so the dots stay
-  // evenly spread instead of bunching into streams.
-  var WAVES = [
-    { kx: 0.0034, ky: 0.0012, w: 0.00012 },
-    { kx: -0.0011, ky: 0.0036, w: -0.00015 },
-    { kx: 0.0023, ky: -0.0027, w: 0.00008 },
-  ];
-  WAVES.forEach(function (wave) {
-    var n = Math.sqrt(wave.kx * wave.kx + wave.ky * wave.ky);
-    wave.dx = wave.ky / n;
-    wave.dy = -wave.kx / n;
-  });
-  var flowX = 0, flowY = 0;
-
-  function flow(x, y, t) {
-    flowX = 0;
-    flowY = 0;
-    for (var i = 0; i < WAVES.length; i++) {
-      var wave = WAVES[i];
-      var c = Math.cos(wave.kx * x + wave.ky * y + wave.w * t);
-      flowX += wave.dx * c;
-      flowY += wave.dy * c;
-    }
-  }
-
-  // Anchor the crest to the portrait in stacked layouts. On wider light
-  // layouts the ribbon has the full space above the two columns.
-  function heightAt(u, lane, t) {
-    var sway = Math.sin(t + u * 5) * 0.025;
-    var filament = Math.sin(14 * u + 0.6 * t + lane * 4);
-    var spread = 0.64 + 0.19 * Math.sin(10 * u - t) + 0.1 * Math.cos(18 * u + t);
-    var offset = lane * spread + 0.085 * filament;
-    if (stacked) {
-      var d = u - 0.51 + sway;
-      var arch = 1 - Math.cos(d * 7);
-      var span = Math.min(H, W * 0.8);
-      var width = Math.min(bandWidth, (crest - navHeight) * 0.9 + arch * span * 0.045);
-      return crest + span * arch * (0.095 - d * 0.07) + width * offset;
-    }
-    var room = Math.max(56, clear.top - navHeight - 20);
-    var wave = Math.cos((u + sway) * 6.3 + 0.2);
-    return navHeight + 18 + room * (0.41 + wave * 0.23 + u * u * 0.43)
-      + Math.min(bandWidth, room * 0.38) * offset;
   }
 
   function place(p, ease, drag) {
-    var layer = LAYERS[p.layer];
-    var width = W + 100;
-    var t = age * 0.005;
-    var u = (p.u + age * layer.speed / width) % 1;
-    u += Math.sin(u * Math.PI * 4 - t + p.lane) * Math.min(0.022, 36 / width);
-    var x = u * width - 50;
-    var y = heightAt(x / W, p.lane, t) + Math.sin(p.phase + t) * 1.8;
-    flow(x, y, age * 16.67);
-    x += flowX * 3;
-    y += flowY * 3;
-
-    if (!ease || Math.abs(p.x - x) > width * 0.85) {
+    var u = (p.u + age * speeds[p.layer] / (W + H)) % 1;
+    var s = u * SAMPLES;
+    var i = Math.floor(s);
+    var f = s - i;
+    var arm = arms[p.arm];
+    var a = arm[i], b = arm[i + 1];
+    var lane = a.strands[p.strand] * (1 - f) + b.strands[p.strand] * f;
+    var offset = spread * (lane + p.lane * (a.width * (1 - f) + b.width * f));
+    var x = a.x + (b.x - a.x) * f + offset * (a.nx + (b.nx - a.nx) * f);
+    var y = a.y + (b.y - a.y) * f + offset * (a.ny + (b.ny - a.ny) * f);
+    p.light = (a.light + (b.light - a.light) * f) * Math.max(0.12, 1 - 0.75 * Math.abs(p.lane));
+    if (!ease || Math.abs(p.x - x) > W * 0.8) {
       p.x = x;
       p.y = y;
       p.vx = p.vy = 0;
@@ -289,15 +187,9 @@
     p.y += (y - p.y) * ease;
   }
 
-  function step(now, k) {
+  function step(k) {
     age += k;
-    if (phase === 'gather' && now - phaseStart > GATHER_MS) {
-      phase = 'hold';
-      phaseStart = now;
-    } else if (phase === 'hold' && now - phaseStart > HOLD_MS) {
-      release();
-    }
-    var pull = phase === 'hold' ? 0.2 : 0.075;
+    updateArms();
     var r2 = POINTER_RADIUS * POINTER_RADIUS;
     var ease = 1 - Math.pow(0.89, k);
     var drag = Math.pow(0.88, k);
@@ -305,14 +197,6 @@
 
     for (var i = 0; i < particles.length; i++) {
       var p = particles[i];
-
-      if (p.held) {
-        p.vx = (p.tx - p.x) * pull;
-        p.vy = (p.ty - p.y) * pull;
-        p.x += p.vx * k;
-        p.y += p.vy * k;
-        continue;
-      }
 
       place(p, ease, drag);
       if (pulse) pushWave(p, k);
@@ -352,46 +236,78 @@
     p.vy += dy / d * force;
   }
 
-  /* ---------- drawing ---------- */
+  // A small cached diffraction pattern for the brightest nearby stars.
+  function makeGlint() {
+    glint.width = glint.height = 64;
+    var g = glint.getContext('2d');
+    var rgb = dark ? '255,255,255' : '16,16,17';
+    var glow = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    glow.addColorStop(0, 'rgba(' + rgb + ',1)');
+    glow.addColorStop(0.13, 'rgba(' + rgb + ',0.5)');
+    glow.addColorStop(0.38, 'rgba(' + rgb + ',0.12)');
+    glow.addColorStop(1, 'rgba(' + rgb + ',0)');
+    g.fillStyle = glow;
+    g.fillRect(0, 0, 64, 64);
+    dust.width = dust.height = 64;
+    dust.getContext('2d').drawImage(glint, 0, 0);
+    g.fillStyle = 'rgb(' + rgb + ')';
+    g.translate(32, 32);
+    for (var i = 0; i < 4; i++) {
+      g.beginPath();
+      g.moveTo(-2.4, 0);
+      g.lineTo(0, 27);
+      g.lineTo(2.4, 0);
+      g.fill();
+      g.rotate(Math.PI / 2);
+    }
+  }
 
-  // One path per (zone, layer, colour), so the whole field is a fixed
-  // handful of strokes. Each particle is a zero-length stroke with round
-  // caps, which draws a dot.
   function draw() {
-    if (++clearAge > 45) measureClear();
     ctx.clearRect(0, 0, W, H);
-    var i;
-    for (i = 0; i < particles.length; i++) particles[i].zone = zoneOf(particles[i]);
-
-    for (var z = 1; z < ZONE_ALPHA.length; z++) {
-      for (var l = 0; l < LAYERS.length; l++) {
-        for (var c = 0; c < 2; c++) {
-          var accent = c === 1;
-          var any = false;
-          ctx.beginPath();
-          for (i = 0; i < particles.length; i++) {
-            var p = particles[i];
-            if (p.zone !== z || (p.held ? 2 : p.layer) !== l || (p.held || p.accent) !== accent) continue;
-            ctx.moveTo(p.x, p.y);
-            ctx.lineTo(p.x + 0.01, p.y);
-            any = true;
-          }
-          if (!any) continue;
-          var alpha = Math.min(palette.alpha[l] + (accent ? 0.10 : 0), 0.9) * ZONE_ALPHA[z];
-          ctx.strokeStyle = 'rgba(' + (accent ? palette.accent : palette.ink) + ',' + alpha.toFixed(3) + ')';
-          ctx.lineWidth = LAYERS[l].size;
-          ctx.stroke();
-        }
+    var ink = dark ? '#fff' : '#101011';
+    var alpha = dark ? [0.58, 0.84, 1] : [0.37, 0.58, 0.88];
+    for (var i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      if (p.x < -CLEARANCE || p.x > W + CLEARANCE || p.y > H + CLEARANCE) continue;
+      var brightness = visibility(p) * p.light;
+      if (p.layer === 2) brightness *= 0.86 + 0.27 * Math.sin(p.phase + age * 0.04);
+      var level = Math.min(8, Math.round(8 * brightness));
+      if (!level) continue;
+      buckets[p.layer * 8 + level - 1].push(p);
+      if (p.mist) {
+        var size = 11 + 1.6 * p.phase;
+        ctx.globalAlpha = brightness * (dark ? 0.125 : 0.034);
+        ctx.drawImage(dust, p.x - size, p.y - size, size * 2, size * 2);
+      }
+      if (p.flare) {
+        var r = (8 + 1.8 * p.phase) * Math.min(1, brightness + 0.4);
+        ctx.globalAlpha = Math.min(1, brightness) * (dark ? 1 : 0.58);
+        ctx.drawImage(glint, p.x - r, p.y - r, r * 2, r * 2);
       }
     }
+    ctx.strokeStyle = ink;
+    buckets.forEach(function (batch, index) {
+      if (!batch.length) return;
+      var layer = Math.floor(index / 8);
+      ctx.beginPath();
+      for (var j = 0; j < batch.length; j++) {
+        var p = batch[j];
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x + 0.01, p.y);
+      }
+      ctx.globalAlpha = alpha[layer] * (index % 8 + 1) / 8;
+      ctx.lineWidth = sizes[layer];
+      ctx.stroke();
+      batch.length = 0;
+    });
   }
 
   function loop(now) {
     frame = 0;
     if (!onScreen || document.hidden) return;
-    var k = Math.min((now - lastTime) / 16.67, 3) || 1;   // 1 = one 60 Hz frame
+    var k = Math.max(0, Math.min((now - lastTime) / 16.67, 3));   // 1 = one 60 Hz frame
     lastTime = now;
-    step(now, k);
+    step(k);
     draw();
     frame = requestAnimationFrame(loop);
   }
@@ -419,7 +335,7 @@
   });
   hero.addEventListener('pointerleave', function () { pointer.on = false; });
   hero.addEventListener('pointerdown', function (e) {
-    if (e.pointerType === 'touch') return;
+    if (e.pointerType === 'touch' || reduceMotion.matches) return;
     var pt = toLocal(e);
     ripple(pt.x, pt.y);
   });
@@ -430,14 +346,9 @@
   }).observe(hero);
   document.addEventListener('visibilitychange', wake);
 
-  new MutationObserver(function () {
-    readPalette();
-    measureClear();
-    if (reduceMotion.matches) {
-      particles.forEach(function (p) { place(p, 0); });
-      draw();
-    }
-  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-lang'] });
+  new MutationObserver(resize).observe(document.documentElement, {
+    attributes: true, attributeFilter: ['data-theme', 'data-lang'],
+  });
 
   reduceMotion.addEventListener('change', function () {
     if (reduceMotion.matches) {
@@ -451,16 +362,15 @@
   });
 
   if ('ResizeObserver' in window) {
-    new ResizeObserver(function () {
-      if (hero.clientWidth !== W || hero.clientHeight !== H) resize();
-    }).observe(hero);
+    var layoutObserver = new ResizeObserver(resize);
+    layoutObserver.observe(hero);
+    layoutObserver.observe(textBlock);
+    layoutObserver.observe(portrait);
   } else {
     window.addEventListener('resize', resize);
   }
 
-  readPalette();
   resize();
-  startIntro();
   wake();
 })();
 
