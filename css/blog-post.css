@@ -13,6 +13,14 @@
    Blog Post Layout
    ======================================== */
 
+.post-cover {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 24px auto;
+  border: 1px solid var(--border);
+}
+
 .post-header {
   padding: calc(var(--nav-h) + 60px) 24px 48px;
   max-width: 898px;

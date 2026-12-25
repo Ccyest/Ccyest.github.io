@@ -140,6 +140,16 @@ const categories = [
 
 const posts = [
   {
+    cat: 'video',
+    date: '2026-12-09',
+    title: { en: 'Smaller Weights, Bigger Cache: NVFP4 and SGLang’s RadixAttention',
+             zh: '更小的权重，更大的缓存：NVFP4 与 SGLang 的 RadixAttention' },
+    desc:  { en: 'A demo on DGX Spark from NVIDIA Developer shows how NVFP4 frees up space for the KV cache and how SGLang’s RadixAttention reuses shared prefixes.',
+             zh: 'NVIDIA Developer 在 DGX Spark 上演示如何用 NVFP4 为 KV 缓存腾出显存，以及 SGLang 的 RadixAttention 如何复用公共前缀。' },
+    url: 'https://www.youtube.com/watch?v=iFnWNQbQLCQ',
+    tags: ['NVFP4', 'RadixAttention', 'DGX Spark']
+  },
+  {
     cat: 'arch',
     date: '2026-12-04',
     title: { en: 'MiniMax-M4: A Walkthrough of the Technical Report, from MSA2 to the Inference Stack',
@@ -400,6 +410,30 @@ function folderHtml(cat) {
     + '</button>';
 }
 
+function cardCover(url, category) {
+  var attrs = 'class="bc-cover" alt="" loading="lazy" decoding="async"';
+  if (category === 'video') {
+    var path = 'assets/videos/' + new URL(url).searchParams.get('v');
+    return '<img ' + attrs + ' src="' + path + '.jpg" data-fallback="' + path + '-fallback.jpg">';
+  }
+  var lesson = url.match(/\/lessons\/([^/]+)\/$/);
+  var legacy = url.match(/^blog\/([^/]+)\.html$/);
+  if (!lesson && !legacy) return '';
+  var cover = lesson ? '/AI-Infra-Visualized/covers/' + lesson[1] : 'assets/covers/' + legacy[1];
+  return '<img ' + attrs + ' src="' + cover + '.webp">';
+}
+
+document.getElementById('blog-panel').addEventListener('error', function (event) {
+  var img = event.target;
+  if (!img.matches('.bc-cover')) return;
+  if (!img.dataset.fallback) {
+    img.remove();
+    return;
+  }
+  img.src = img.dataset.fallback;
+  delete img.dataset.fallback;
+}, true);
+
 function cardHtml(p) {
   var tags = p.tags.map(function (tag) {
     return '<span class="bc-tag">' + tag + '</span>';
@@ -412,6 +446,7 @@ function cardHtml(p) {
   var isExternal = url.startsWith('http');
   var linkAttrs = isExternal ? ' target="_blank" rel="noopener"' : '';
   return '<a href="' + url + '" class="blog-card" data-cat="' + p.cat + '"' + linkAttrs + '>'
+    + cardCover(url, p.cat)
     + '<div class="bc-top">'
     + badge
     + '<span class="bc-date">' + p.date + '</span>'
