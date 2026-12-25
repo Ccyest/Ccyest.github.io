@@ -121,7 +121,7 @@
     var count = Math.min(34000, Math.round(W * 22));
     while (particles.length < count) particles.push(makeParticle(particles.length));
     particles.length = count;
-    makeGlint();
+    if (dark) makeGlint();
     updateArms();
     particles.forEach(function (p) { place(p, 0); });
     draw();
@@ -194,6 +194,7 @@
     var ease = 1 - Math.pow(0.89, k);
     var drag = Math.pow(0.88, k);
     if (pulse && age - pulse.start > 65) pulse = null;
+    if (!dark) return easePointer(k);
 
     for (var i = 0; i < particles.length; i++) {
       var p = particles[i];
@@ -262,8 +263,121 @@
     }
   }
 
+  // Daylight uses continuous silver threads. Their offsets are deterministic
+  // so a visit to the light theme never advances the night sky's random seed.
+  var silverPointer = { x: 0, y: 0, weight: 0 };
+
+  function easePointer(k) {
+    var ease = 1 - Math.pow(0.82, k);
+    var focus = silverPointer;
+    if (pointer.on) {
+      var follow = focus.weight < 0.01 ? 1 : ease;
+      focus.x += (pointer.x - focus.x) * follow;
+      focus.y += (pointer.y - focus.y) * follow;
+    }
+    focus.weight += ((pointer.on ? 1 : 0) - focus.weight) * ease;
+  }
+
+  function bendThread(point) {
+    if (reduceMotion.matches) return;
+    var dx = point.x - silverPointer.x;
+    var dy = point.y - silverPointer.y;
+    var d = Math.sqrt(dx * dx + dy * dy);
+    if (d < POINTER_RADIUS) {
+      var push = silverPointer.weight * Math.pow(1 - d / POINTER_RADIUS, 2) * 2;
+      point.x += (dx - dy * 0.32) * push;
+      point.y += (dy + dx * 0.32) * push;
+    }
+    if (!pulse) return;
+    dx = point.x - pulse.x;
+    dy = point.y - pulse.y;
+    d = Math.sqrt(dx * dx + dy * dy);
+    var front = Math.abs(d - (age - pulse.start) * 16);
+    if (front < 100) {
+      var wave = 14 * (1 + Math.cos(Math.PI * front / 100)) / (1 + d / RIPPLE_RADIUS);
+      point.x += dx * wave / (d + 20);
+      point.y += dy * wave / (d + 20);
+    }
+  }
+
+  function drawPearl(x, y, angle, strength) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.globalAlpha = strength;
+    var reflection = ctx.createLinearGradient(-18, 0, 18, 0);
+    reflection.addColorStop(0, 'rgba(151, 166, 183, 0)');
+    reflection.addColorStop(0.5, '#889eb4');
+    reflection.addColorStop(1, 'rgba(151, 166, 183, 0)');
+    ctx.fillStyle = reflection;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 18, 1.65, 0, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = '#a4b4c3';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.arc(0, 0, 2.3, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawSilverArm(arm, index) {
+    var t = age * 0.003;
+    var p = { x: 0, y: 0 };
+    var count = W < 600 ? 28 : 40;
+    var pearls = [];
+    for (var j = 0; j < count; j++) {
+      var phase = j * 2.4 + index;
+      var strand = j % 5 === 1 ? 1 : j % 5 === 2 ? 2 : 0;
+      var lane = Math.sin(phase) * Math.pow((j + 1) / count, 1.4);
+      var weight = (1 - 0.76 * Math.abs(lane)) * (strand ? 0.67 : 1);
+      var strength = 0;
+      var highlight = (0.24 + phase * 0.113 + t * 0.026) % 1 * SAMPLES;
+      var previousX, previousY;
+      ctx.strokeStyle = j % 3 ? '#a7b1bd' : '#8998aa';
+      ctx.lineWidth = j % 7 ? 0.92 : 1.65;
+      for (var i = 0; i <= SAMPLES; i++) {
+        var q = arm[i];
+        var u = i / SAMPLES;
+        var twist = 0.38 * Math.sin(10 * u + t + index) + 0.14 * Math.sin(19 * u - t + phase);
+        var offset = q.strands[strand] * 0.62 + lane * (0.22 + twist);
+        p.x = q.x + q.nx * spread * offset;
+        p.y = q.y + q.ny * spread * offset;
+        if (index && W <= 768) p.y += H * 0.06 * Math.sin(Math.PI * u * 2);
+        bendThread(p);
+        if (j < count / 3 && i === Math.ceil(highlight) && i > 0) {
+          var f = i - highlight;
+          var x = p.x + (previousX - p.x) * f;
+          var y = p.y + (previousY - p.y) * f;
+          var brightness = visibility(p) * q.light * (0.72 + 0.26 * Math.cos(phase + 4 * t));
+          pearls.push([x, y, Math.atan2(p.y - previousY, p.x - previousX), Math.min(1, brightness)]);
+        }
+        previousX = p.x;
+        previousY = p.y;
+        var glimmer = 0.72 + 0.28 * Math.cos(19 * u - 2 * t + phase);
+        var next = Math.round(12 * visibility(p) * weight * q.light * glimmer);
+        if (strength) ctx.lineTo(p.x, p.y);
+        if (next !== strength || i === SAMPLES) {
+          if (strength) {
+            ctx.globalAlpha = strength * 0.041;
+            ctx.stroke();
+          }
+          strength = next;
+          if (strength) {
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+          }
+        }
+      }
+    }
+    pearls.forEach(function (pearl) { drawPearl.apply(null, pearl); });
+  }
+
   function draw() {
     ctx.clearRect(0, 0, W, H);
+    if (!dark) return arms.forEach(drawSilverArm);
     var ink = dark ? '#fff' : '#101011';
     var alpha = dark ? [0.58, 0.84, 1] : [0.37, 0.58, 0.88];
     for (var i = 0; i < particles.length; i++) {
