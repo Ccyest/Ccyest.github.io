@@ -1,6 +1,5 @@
 (function () {
   const root = document.documentElement;
-  const system = window.matchMedia('(prefers-color-scheme: dark)');
 
   function applyTheme(theme) {
     if (root.dataset.theme === theme) return;
@@ -20,7 +19,7 @@
 
   function syncTheme() {
     const saved = localStorage.getItem('theme');
-    applyTheme(saved === 'light' || saved === 'dark' ? saved : system.matches ? 'dark' : 'light');
+    applyTheme(saved === 'light' ? 'light' : 'dark');
   }
 
   window.toggleTheme = function () {
@@ -30,7 +29,6 @@
   };
 
   syncTheme();
-  system.addEventListener('change', syncTheme);
   window.addEventListener('pageshow', syncTheme);
   window.addEventListener('storage', function (event) {
     if (event.key === 'theme' || event.key === null) syncTheme();
