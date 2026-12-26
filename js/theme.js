@@ -17,20 +17,44 @@
     }
   }
 
-  function syncTheme() {
-    const saved = localStorage.getItem('theme');
-    applyTheme(saved === 'light' ? 'light' : 'dark');
+  const overrideKey = 'themeOverrideUntil';
+  let timer;
+
+  function schedule(now) {
+    const hour = now.getHours();
+    const daytime = hour >= 8 && hour < 20;
+    const boundary = new Date(now);
+    if (hour >= 20) boundary.setDate(boundary.getDate() + 1);
+    boundary.setHours(daytime ? 20 : 8, 0, 0, 0);
+    return { daytime, until: boundary.getTime() };
   }
 
-  window.toggleTheme = function () {
-    const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
-    localStorage.setItem('theme', next);
-    applyTheme(next);
+  function syncTheme() {
+    const now = new Date();
+    const { daytime, until } = schedule(now);
+    // A manual toggle only inverts the current local day or night.
+    const inverted = Number(localStorage.getItem(overrideKey)) === until;
+    applyTheme(daytime !== inverted ? 'light' : 'dark');
+
+    clearTimeout(timer);
+    // Recheck the device clock after a time-zone or clock change.
+    timer = setTimeout(syncTheme, Math.min(until - now.getTime(), 60000));
+  }
+
+  window.toggleTheme = () => {
+    const { daytime, until } = schedule(new Date());
+    if (root.dataset.theme === (daytime ? 'light' : 'dark')) {
+      localStorage.setItem(overrideKey, String(until));
+    } else {
+      localStorage.removeItem(overrideKey);
+    }
+    syncTheme();
   };
 
   syncTheme();
   window.addEventListener('pageshow', syncTheme);
-  window.addEventListener('storage', function (event) {
-    if (event.key === 'theme' || event.key === null) syncTheme();
+  document.addEventListener('visibilitychange', syncTheme);
+  window.addEventListener('storage', (event) => {
+    if (event.key === overrideKey || event.key === null) syncTheme();
   });
 })();
