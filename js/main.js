@@ -144,8 +144,8 @@ const posts = [
     date: '2026-12-27',
     title: { en: 'SGLang vs. vLLM: What’s the difference?',
              zh: 'SGLang 和 vLLM 有什么区别？' },
-    desc:  { en: 'Why I use SGLang for scheduling experiments and MoE training with Miles, and how it compares with vLLM on GB300 and H200.',
-             zh: '为什么我会选 SGLang 改调度、用 Miles 训练 MoE？跑同一个 DeepSeek 模型，换成 GB300 和 H200，结果又差多少？' },
+    desc:  { en: 'Why I choose SGLang for inference optimization and large-scale MoE RL, with results from InferenceX and Miles.',
+             zh: '做推理系统优化和大规模 MoE RL，我会选 SGLang。这里有 13 组多卡推理跑分和 Miles 的权重同步实测。' },
     url: { en: 'https://yichizhang.dev/AI-Infra-Visualized/en/lessons/sglang-vs-vllm/',
            zh: 'https://yichizhang.dev/AI-Infra-Visualized/lessons/sglang-vs-vllm/' },
     tags: ['SGLang', 'vLLM', 'Visualized']
