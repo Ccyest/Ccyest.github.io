@@ -140,6 +140,17 @@ const categories = [
 
 const posts = [
   {
+    cat: 'notes',
+    date: '2026-12-27',
+    title: { en: 'SGLang vs. vLLM: Architecture, RL Co-Design, Live Benchmarks, and Trade-Offs',
+             zh: 'SGLang 与 vLLM 的区别：代码架构、RL 生态、InferenceX 实测与选型指南' },
+    desc:  { en: 'An evidence-based comparison of SGLang and vLLM V1 from upstream source code and live SemiAnalysis InferenceX benchmarks: batch and CUDA Graph execution, RadixTree vs. hashed-block prefix caching, Miles MoE RL co-design vs. TRL/enterprise ecosystems, and when to pick each engine. Includes five interactive diagrams.',
+             zh: '基于最新上游源码与 SemiAnalysis InferenceX 实时评测数据的客观对比：批状态与 CUDA Graph 执行路径、RadixTree 与块哈希前缀缓存、Miles 大规模 MoE RL 协同与 TRL/企业云原生生态，以及两套引擎各自的真实优势与选型场景。含五张交互图。' },
+    url: { en: 'https://yichizhang.dev/AI-Infra-Visualized/en/lessons/sglang-vs-vllm/',
+           zh: 'https://yichizhang.dev/AI-Infra-Visualized/lessons/sglang-vs-vllm/' },
+    tags: ['SGLang', 'vLLM', 'Visualized']
+  },
+  {
     cat: 'video',
     date: '2026-12-09',
     title: { en: 'Smaller Weights, Bigger Cache: NVFP4 and SGLang’s RadixAttention',
