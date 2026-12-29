@@ -430,8 +430,9 @@ function cardCover(url, category) {
   var lesson = url.match(/\/lessons\/([^/]+)\/$/);
   var legacy = url.match(/^blog\/([^/]+)\.html$/);
   if (!lesson && !legacy) return '';
-  var cover = lesson ? '/AI-Infra-Visualized/covers/' + lesson[1] : 'assets/covers/' + legacy[1];
-  return '<img ' + attrs + ' src="' + cover + '.webp">';
+  var slug = lesson ? lesson[1] : legacy[1];
+  var fallback = lesson ? ' data-fallback="/AI-Infra-Visualized/covers/' + slug + '.webp"' : '';
+  return '<img ' + attrs + ' src="assets/covers/' + slug + '.webp?v=3d1"' + fallback + '>';
 }
 
 document.getElementById('blog-panel').addEventListener('error', function (event) {
